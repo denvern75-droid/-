@@ -2,6 +2,9 @@
 
 ## ★ 다음 세션 작업: 구로디지털단지역 출구→버스정류장 로드뷰 확인 (2026-11-29 작성)
 
+### 진행 결과 (2026-11-29, route.json v24)
+- 로드뷰·카카오맵 도보 길찾기로 6번 출구→21002를 확인해 B·D의 도보 구간을 활동지원사 설명 길(출구 오른쪽 첫 횡단보도→KT 대리점(시흥대로 577) 모퉁이→KT를 등지고 중앙 승강장 쪽 횡단보도→21002)로 바꿈. G(17013)는 카카오맵 571m 길로 안내문만 갱신. 확인한 것과 못 한 것은 verified-points.json 'roadview_guro_digital_exit6_2026-11-29'. 출구 방향·음향신호기·점자블록 연속 여부는 미확인. 17013 기본 정류장 여부는 이용자 결정 대기(B=21002 유지).
+
 ### 세션 시작 조건
 - Claude 데스크톱 앱에서 새 세션: 환경 **로컬(이 컴퓨터)**, 작업 폴더는 이 저장소. Claude in Chrome(크롬 확장프로그램) 연결 상태.
 - 저장소가 없으면: `git clone https://github.com/denvern75-droid/-.git && cd - && git checkout claude/home-office-voice-navigation-w54zcy`
