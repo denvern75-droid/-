@@ -494,10 +494,13 @@
   function pickStart(f) {
     const cands = [];
     const add = (ri, li, p, why) => { if (p && W.hasXY(p)) cands.push({ ri, li, d: W.dist(f, p), why }); };
+    const amNow = new Date().getHours() < 15;   // 구로디지털단지역 출구~정류장은 오전이면 출근(B), 오후면 퇴근(H)으로 나눔
     data.routes.forEach((rt, ri) => {
-      if (!['B', 'R', 'E'].includes(rt.id)) return;
+      if (!['B', 'R', 'E', 'H'].includes(rt.id)) return;
       rt.legs.forEach((l, li) => {
         if (l.type !== 'walk' || l.startMedian) return;
+        if (rt.id === 'H' && (li < 2 || amNow)) return;   // H의 사무실~문성초 구간은 R과 같은 자리이므로 R이 맡음
+        if (rt.id === 'B' && li === 1 && !amNow) return;
         if (rt.id === 'R' && li === 0) {   // 퇴근 출발: 사무실 근처
           const e = data.routes.find((x) => x.id === 'E'); const off = e && e.legs.filter((x) => x.type === 'walk').pop();
           return add(ri, li, off && off.points[off.points.length - 1], '사무실');
@@ -513,7 +516,7 @@
     [[{ lat: 37.5555076, lng: 127.0199438 }, am ? ['E', 0] : ['R', ER ? ER.legs.length - 1 : 0], '신금호역'],
      [{ lat: 37.5482380, lng: 127.0156690 }, am ? ['D', 0] : null, '금호역'],
      [{ lat: 37.4833516, lng: 126.9417168 }, ['B', 0], '봉천역'],
-     [{ lat: 37.4840, lng: 126.9030 }, ['B', 1], '구로디지털단지역']].forEach(([p, to, why]) => { if (!to || idx(to[0]) < 0) return; const dd = W.dist(f, p); if (dd <= 300) cands.push({ ri: idx(to[0]), li: to[1], d: dd, why }); });   // 역 기준점은 300m 안에서만(집에서 누르면 두 역 중 하나로 잘못 고르지 않게)
+     [{ lat: 37.4840, lng: 126.9030 }, am || idx('H') < 0 ? ['B', 1] : ['H', 2], '구로디지털단지역']].forEach(([p, to, why]) => { if (!to || idx(to[0]) < 0) return; const dd = W.dist(f, p); if (dd <= 300) cands.push({ ri: idx(to[0]), li: to[1], d: dd, why }); });   // 역 기준점은 300m 안에서만(집에서 누르면 두 역 중 하나로 잘못 고르지 않게)
     const e = data.routes[idx('E')], ae = e && e.legs.find((l) => l.type === 'bus' && l.alight && W.hasXY(l.alight));
     if (ae && Math.min(W.dist(f, ae.alight), W.hasXY(ae.alight.alt) ? W.dist(f, ae.alight.alt) : Infinity) <= 150) {   // 문성초등학교 정류장: 오전이면 출근 하차 뒤, 오후면 퇴근 출발
       const r = idx(am ? 'E' : 'R'), rt = data.routes[r], li = am ? rt.legs.findIndex((l) => l.startMedian) : 0;
