@@ -541,7 +541,9 @@
       await new Promise((r) => setTimeout(r, 1000));
       if (Date.now() - saidAt >= 60000) { saidAt = Date.now(); io.speak('아직 위치를 잡지 못했음. 지상에 나오면 자동으로 안내를 시작함.', 'queue'); }
     }
-    const pick = pickStart(rawFix);
+    let pick = pickStart(rawFix);
+    const iR = data.routes.findIndex((x) => x.id === 'R'), iH = data.routes.findIndex((x) => x.id === 'H');
+    if (pick && iH >= 0 && pick.ri === iR && pick.li === 0 && !confirm('퇴근 방향을 고르세요. 확인은 여의도역 5번 출구 방면 5호선, 취소는 구로디지털단지역 방면 2호선입니다.')) pick = Object.assign({}, pick, { ri: iH });   // 사무실·문성초 출발은 퇴근 경로가 둘(R·H)이라 이용자가 고름
     route = pick ? data.routes[pick.ri] : data.routes[+$('routeSel').value];
     if (pick) $('routeSel').value = pick.ri;
     const li = pick ? pick.li : 0;
