@@ -739,3 +739,20 @@ test('이용자 확인(2026-11-22): 사무실 출입구는 골목 오른쪽 건�
   assert.ok(!/불러봐노래연습장이라고 쓰여/.test(JSON.stringify(l)), '노래방 유리문을 출입구로 안내하지 않음');
   const d1 = W.dist(turn, gap), d2 = W.dist(gap, dest); assert.ok(d1 > 180 && d1 < 240 && d2 > 15 && d2 < 45, `${Math.round(d1)}m, ${Math.round(d2)}m`);
 });
+
+test('동료 안내·이용자 확인(2026-12-01): 퇴근 Q(마을버스 금천06)는 차도 옆 정류장에서 타고, 구로디지털단지역에서 내려 횡단보도 두 번 건너 6번 출구로 안내', () => {
+  const route = JSON.parse(JSON.stringify(require('../route.json'))).routes.find((r) => r.id === 'Q');
+  assert.deepEqual(route.legs.map((l) => l.type), ['walk', 'bus', 'walk']);
+  const stop = route.legs[0].points[route.legs[0].points.length - 1];
+  assert.ok(!stop.median, '차도 옆 정류장');
+  assert.ok(W.dist(route.legs[0].points[0], stop) < 30, '모퉁이에서 약 20m');
+  const w = route.legs[2], al = route.legs[1].alight;
+  const log = []; let t = 70_000_000;
+  const eng = W.createEngine({ io: { speak: (s) => { log.push(s); }, vibrate() {}, beep() {}, notify() {} }, now: () => t, handsFree: true });
+  eng.start(route, 2);
+  const path = [al].concat(w.points);
+  for (let s = 0; s + 1 < path.length; s++) for (let i = 1; i <= 20; i++) { t += 1500; const a = path[s], b = path[s + 1]; eng.onFix({ lat: a.lat + (b.lat - a.lat) * i / 20, lng: a.lng + (b.lng - a.lng) * i / 20, acc: 5, heading: null, speed: 1.1, t }); eng.tick(); }
+  assert.ok(log.some((s) => /횡단보도/.test(s)), log.slice(-6).join('|'));
+  assert.ok(log.some((s) => /6번 출구/.test(s)));
+  assert.ok(!log.some((s) => /버튼/.test(s)));
+});
