@@ -497,6 +497,8 @@
     const amNow = new Date().getHours() < 15;   // 구로디지털단지역 출구~정류장은 오전이면 출근(B), 오후면 퇴근(H)으로 나눔
     data.routes.forEach((rt, ri) => {
       if (!['B', 'R', 'E', 'H'].includes(rt.id)) return;
+      if (amNow && (rt.id === 'R' || rt.id === 'H')) return;   // 오전에는 퇴근 경로를 고르지 않음(2026-12-02: 아침 집에서 퇴근 마지막 구간 '집'이 가장 가까워 퇴근으로 시작된 문제)
+      if (!amNow && rt.id === 'E') return;                        // 오후에는 출근 경로를 고르지 않음
       rt.legs.forEach((l, li) => {
         if (l.type !== 'walk' || l.startMedian) return;
         if (rt.id === 'H' && (li < 2 || amNow)) return;   // H의 사무실~문성초 구간은 R과 같은 자리이므로 R이 맡음
