@@ -781,6 +781,6 @@ test('이용자 확인(2026-12-01): 퇴근 Q는 5621·금천06, 출근 B·D는 �
     assert.equal(x.kind, 'crossing'); assert.equal(stop.kind, 'stop');
     const d1 = W.dist(l.start, x), d2 = W.dist(x, stop);
     assert.ok(d1 > 60 && d1 < 100 && d2 < 60, `${id}: ${Math.round(d1)}m, ${Math.round(d2)}m`);
-    assert.ok(!/5621/.test(stop.say) && /문성초등학교에 가는지/.test(l.intro));
+    assert.ok(/5621은 문성초등학교에 가지 않음/.test(stop.say) && /문성초등학교에 가는지/.test(l.intro));
   }
 });
