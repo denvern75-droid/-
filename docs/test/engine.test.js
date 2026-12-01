@@ -770,3 +770,17 @@ test('실제 기록(2026-12-01 퇴근): 구디 하차 뒤 승강장 북쪽 끝 �
     assert.ok(iX >= 0 && iE > iX, `${id}: ${log.join('|')}`);
   }
 });
+
+test('이용자 확인(2026-12-01): 퇴근 Q는 5621·금천06, 출근 B·D는 같은 승강장 21002로 6번 출구에서 남쪽 약 80m', () => {
+  const rs = require('../route.json').routes;
+  const Q = rs.find((r) => r.id === 'Q');
+  assert.deepEqual(Q.legs[1].buses, ['5621', '금천06']);
+  for (const id of ['B', 'D']) {
+    const l = rs.find((r) => r.id === id).legs.find((x) => x.type === 'walk' && /6번 출구로/.test(x.title));
+    const [x, stop] = l.points;
+    assert.equal(x.kind, 'crossing'); assert.equal(stop.kind, 'stop');
+    const d1 = W.dist(l.start, x), d2 = W.dist(x, stop);
+    assert.ok(d1 > 60 && d1 < 100 && d2 < 60, `${id}: ${Math.round(d1)}m, ${Math.round(d2)}m`);
+    assert.ok(!/5621/.test(stop.say) && /문성초등학교에 가는지/.test(l.intro));
+  }
+});
