@@ -546,7 +546,8 @@
     if (pick && iH >= 0 && pick.ri === iR && pick.li === 0 && !confirm('퇴근 방향을 고르세요. 확인은 여의도역 5번 출구 방면 5호선, 취소는 구로디지털단지역 방면 2호선입니다.')) pick = Object.assign({}, pick, { ri: iH });   // 사무실·문성초 출발은 퇴근 경로가 둘(R·H)이라 이용자가 고름
     route = pick ? data.routes[pick.ri] : data.routes[+$('routeSel').value];
     if (pick) $('routeSel').value = pick.ri;
-    const li = pick ? pick.li : 0;
+    let li = pick ? pick.li : 0;
+    if (pick && rawFix.speed > 3.5 && route.legs[li] && route.legs[li].type === 'walk' && route.legs[li + 1] && route.legs[li + 1].type === 'bus') li += 1;   // 버스 안에서 누르면(차량 속도) 걷기 구간이 아니라 버스 구간부터 시작(2026-12-01 기록: 버스 안에서 눌러 걷기 안내가 나옴)
     started = true; starting = false;
     const prog = loadProg();
     const newTrip = tripStale(); if (newTrip) tripStart();   // 기록을 먼저 열어 첫 구간 사건부터 남김
