@@ -295,7 +295,8 @@
       const r = relTo(t); if (!r) return;
       if (!r.ck && S.atSaid && reason !== 'repeat') return;   // 저장된 위치에 온 뒤 서 있는 동안 '방향을 알 수 없음' 을 되풀이하지 않음
       const lc = leg();
-      if (lc && lc.crowded && reason === 'auto' && r.ck) {   // 붐비는 구간(구디 승강장·대각선 횡단보도): 주기 안내는 진동만, 말은 하지 않음(주변 소리를 듣게)
+      if (lc && lc.crowded && reason === 'auto' && r.ck) {   // 붐비는 구간: 짧게만 말함(이름·거리). 2026-12-03 이용자: 진동만 하니 '음성 안내가 계속 없었음' → 말은 유지하되 짧게
+        if (!say(`${t.short || nm(t)} ${fmtDist(r.d)}`, 'normal')) return;
         S.lastGuideAt = now(); S.lastGuidePos = { lat: S.fix.lat, lng: S.fix.lng }; S.lastCls = r.ck.cls;
         io.vibrate(r.ck.cls === 'ahead' ? PAT.ahead : r.ck.cls.startsWith('left') ? PAT.left : r.ck.cls === 'back' ? PAT.back : PAT.right);
         return;

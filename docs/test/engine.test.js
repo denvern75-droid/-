@@ -814,7 +814,7 @@ test('이용자 지적(2026-12-03): 구디 하차 뒤 횡단보도에 서 있는
   assert.ok(log.slice(n0).some((s) => /6번 출구/.test(s)), '건넌 뒤 안내 재개');
 });
 
-test('이용자 확인(2026-12-03): 구디 교차로는 대각선 횡단보도, 붐비는 구간이라 주기 안내는 진동만 하고 건너는 요령을 말함', () => {
+test('이용자 확인(2026-12-03): 구디 교차로는 대각선 횡단보도, 붐비는 구간이라 주기 안내는 짧게(이름·거리), 건너는 요령을 말함', () => {
   const route = JSON.parse(JSON.stringify(require('../route.json'))).routes.find((r) => r.id === 'B');
   const l = route.legs[1]; assert.ok(l.crowded);
   assert.match(l.points[0].say, /대각선 횡단보도.*2~3초 기다렸다가.*오른쪽 가장자리/);
@@ -823,7 +823,7 @@ test('이용자 확인(2026-12-03): 구디 교차로는 대각선 횡단보도, 
   eng.start(route, 1);
   const a = l.start, b = l.points[0];
   for (let i = 1; i <= 60; i++) { t += 1000; eng.onFix({ lat: a.lat + (b.lat - a.lat) * i / 80, lng: a.lng + (b.lng - a.lng) * i / 80, acc: 4, heading: 180, speed: 1.1, t }); }
-  const n = log.filter((s) => /까지 \d+미터/.test(s)).length;
-  assert.ok(n <= 1, '거리 안내는 첫 1회만: ' + log.join('|'));
-  assert.ok(vib.length >= 2, '진동으로 방향 안내');
+  assert.ok(log.some((s) => /^횡단보도 \d+미터$|^대각선 횡단보도 \d+미터$/.test(s)), '짧은 거리 안내는 계속함: ' + log.join('|'));
+  assert.ok(!log.slice(1).some((s) => /시 방향/.test(s)), '시계 방향 긴 안내는 생략');
+  assert.ok(vib.length >= 2, '진동도 함께');
 });
