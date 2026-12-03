@@ -294,6 +294,12 @@
       const t = target(); if (!t) return;
       const r = relTo(t); if (!r) return;
       if (!r.ck && S.atSaid && reason !== 'repeat') return;   // 저장된 위치에 온 뒤 서 있는 동안 '방향을 알 수 없음' 을 되풀이하지 않음
+      const lc = leg();
+      if (lc && lc.crowded && reason === 'auto' && r.ck) {   // 붐비는 구간(구디 승강장·대각선 횡단보도): 주기 안내는 진동만, 말은 하지 않음(주변 소리를 듣게)
+        S.lastGuideAt = now(); S.lastGuidePos = { lat: S.fix.lat, lng: S.fix.lng }; S.lastCls = r.ck.cls;
+        io.vibrate(r.ck.cls === 'ahead' ? PAT.ahead : r.ck.cls.startsWith('left') ? PAT.left : r.ck.cls === 'back' ? PAT.back : PAT.right);
+        return;
+      }
       const prio = reason === 'repeat' ? 'high' : reason === 'first' ? 'queue' : 'normal';   // 구간 첫 안내는 소개 뒤에 반드시 이어서 말함
       const turnWeak = isWeak(t) && (t.kind === 'turn' || t.kind === 'crossing');   // 도로 중심선 좌표라 방위는 차도 쪽을 가리킬 수 있어 거리만 말함
       if (!say(turnWeak ? `${nm(t)}까지 대략 ${fmtDist(r.d)}. ${t.follow || '가던 길을 따라 계속 가세요.'}` : `${nm(t)}까지 ${isWeak(t) ? '대략 ' : ''}${fmtDist(r.d)}, ${r.text}`, prio)) return;

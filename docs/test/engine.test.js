@@ -766,7 +766,7 @@ test('실제 기록(2026-12-01 퇴근): 구디 하차 뒤 승강장 북쪽 끝 �
     const eng = W.createEngine({ io: { speak: (s) => { log.push(s); }, vibrate() {}, beep() {}, notify() {} }, now: () => t, handsFree: true });
     eng.start(route, li);
     for (const [s, lat, lng, acc, speed] of tr) for (let k = 0; k < 3; k++) { t = s * 1000 + k * 1000; eng.onFix({ lat, lng, acc, heading: null, speed, t }); }
-    const iX = log.findIndex((s) => /승강장 북쪽 끝 횡단보도/.test(s)), iE = log.findIndex((s) => /6번 출구임/.test(s));
+    const iX = log.findIndex((s) => /대각선 횡단보도/.test(s)), iE = log.findIndex((s) => /6번 출구임/.test(s));
     assert.ok(iX >= 0 && iE > iX, `${id}: ${log.join('|')}`);
   }
 });
@@ -806,10 +806,24 @@ test('이용자 지적(2026-12-03): 구디 하차 뒤 횡단보도에 서 있는
   eng.start(route, li);
   for (let i = 1; i <= 25; i++) { t += 1000; eng.onFix({ lat: al.lat + (x.lat - al.lat) * i / 25, lng: al.lng + (x.lng - al.lng) * i / 25, acc: 4, heading: null, speed: 1.2, t }); }
   assert.ok(log.some((s) => /곧 횡단보도. 속도를 줄이고/.test(s)), log.join('|'));
-  assert.ok(log.some((s) => /승강장 북쪽 끝 횡단보도 도착/.test(s)));
+  assert.ok(log.some((s) => /대각선 횡단보도 도착/.test(s)));
   const n0 = log.length;
   for (let i = 0; i < 40; i++) { t += 1000; eng.onFix({ lat: x.lat, lng: x.lng, acc: 4, heading: null, speed: i % 7 ? 0 : 0.6, t }); }   // 신호 대기 40초
   assert.ok(!log.slice(n0).some((s) => /6번 출구까지|정면|시 방향/.test(s)), '대기 중 방향 안내 없음: ' + log.slice(n0).join('|'));
   for (let i = 1; i <= 30; i++) { t += 1000; eng.onFix({ lat: x.lat + (e.lat - x.lat) * i / 30, lng: x.lng + (e.lng - x.lng) * i / 30, acc: 4, heading: 0, speed: 1.2, t }); }
   assert.ok(log.slice(n0).some((s) => /6번 출구/.test(s)), '건넌 뒤 안내 재개');
+});
+
+test('이용자 확인(2026-12-03): 구디 교차로는 대각선 횡단보도, 붐비는 구간이라 주기 안내는 진동만 하고 건너는 요령을 말함', () => {
+  const route = JSON.parse(JSON.stringify(require('../route.json'))).routes.find((r) => r.id === 'B');
+  const l = route.legs[1]; assert.ok(l.crowded);
+  assert.match(l.points[0].say, /대각선 횡단보도.*2~3초 기다렸다가.*오른쪽 가장자리/);
+  const log = [], vib = []; let t = 0;
+  const eng = W.createEngine({ io: { speak: (s) => { log.push(s); }, vibrate: (p) => vib.push(p), beep() {}, notify() {} }, now: () => t, handsFree: true });
+  eng.start(route, 1);
+  const a = l.start, b = l.points[0];
+  for (let i = 1; i <= 60; i++) { t += 1000; eng.onFix({ lat: a.lat + (b.lat - a.lat) * i / 80, lng: a.lng + (b.lng - a.lng) * i / 80, acc: 4, heading: 180, speed: 1.1, t }); }
+  const n = log.filter((s) => /까지 \d+미터/.test(s)).length;
+  assert.ok(n <= 1, '거리 안내는 첫 1회만: ' + log.join('|'));
+  assert.ok(vib.length >= 2, '진동으로 방향 안내');
 });
