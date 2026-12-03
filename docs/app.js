@@ -484,6 +484,13 @@
 
   // ---------- 버튼 ----------
   // 안내 중에 경로를 바꾸면 그 경로로 바로 다시 안내함(2026-12-03: 이동 중 바꿨는데 안내가 이전 경로로 계속되던 문제)
+  if ($('cycleBtn')) $('cycleBtn').onclick = () => {   // 한 번 누를 때마다 다음 경로(출근·퇴근 주요 경로 순서)로 바꾸고 이름을 읽음
+    const order = ['E', 'R', 'Q', 'H', 'B', 'D', 'G'].map((id) => data.routes.findIndex((r) => r.id === id)).filter((i) => i >= 0);
+    const cur = order.indexOf(+$('routeSel').value), next = order[(cur + 1) % order.length];
+    $('routeSel').value = next;
+    if (started) $('routeSel').onchange({ target: $('routeSel') });
+    else { route = data.routes[next]; refreshRec(); io.speak(`${data.routes[next].name}. 안내 시작을 누르면 이 경로로 시작함.`, 'high'); }
+  };
   $('routeSel').onchange = (e) => {
     route = data.routes[+e.target.value]; refreshRec();
     if (!started) return;
@@ -564,7 +571,7 @@
     }
     let pick = pickStart(rawFix);
     const iR = data.routes.findIndex((x) => x.id === 'R'), iH = data.routes.findIndex((x) => x.id === 'H');
-    if (pick && iH >= 0 && pick.ri === iR && pick.li === 0 && !confirm('퇴근 방향을 고르세요. 확인은 여의도역 5번 출구 방면 5호선, 취소는 구로디지털단지역 방면 2호선입니다.')) pick = Object.assign({}, pick, { ri: iH });   // 사무실·문성초 출발은 퇴근 경로가 둘(R·H)이라 이용자가 고름
+    // 퇴근 경로 선택 창(confirm)은 없앰: 창이 뜨면 앱 전체가 멈추고 음성도 나오지 않음(2026-12-03 이용자: 저녁에 음성이 안 나옴). 기본은 여의도(R), 바꾸려면 [경로 바꾸기]
     route = pick ? data.routes[pick.ri] : data.routes[+$('routeSel').value];
     if (pick) $('routeSel').value = pick.ri;
     let li = pick ? pick.li : 0;
@@ -572,7 +579,7 @@
     started = true; starting = false;
     const prog = loadProg();
     const newTrip = tripStale(); if (newTrip) tripStart();   // 기록을 먼저 열어 첫 구간 사건부터 남김
-    if (pick) { tripEvent('자동 시작', { route: route.id, leg: li, near: pick.why, m: Math.round(pick.d) }); io.speak(`${route.name.split('.')[0]} 경로, ${pick.why || ''} 근처에서 시작함.`, 'high'); }
+    if (pick) { tripEvent('자동 시작', { route: route.id, leg: li, near: pick.why, m: Math.round(pick.d) }); io.speak(`${route.name.split('.')[0]} 경로, ${pick.why || ''} 근처에서 시작함. 다른 경로는 경로 바꾸기 버튼.`, 'high'); }
     else io.speak('가까운 경로 지점이 없어 목록에서 선택된 경로를 처음부터 안내함.', 'high');
     if (prog && prog.routeId === route.id && (prog.li == null || prog.li >= li)) engine.restore(route, prog); else engine.start(route, li);
     if (lastFix) engine.onFix(lastFix);
