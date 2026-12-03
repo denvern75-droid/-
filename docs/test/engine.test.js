@@ -742,7 +742,7 @@ test('이용자 확인(2026-11-22): 사무실 출입구는 골목 오른쪽 건�
 
 test('동료 안내·이용자 확인(2026-12-01): 퇴근 Q(마을버스 금천06)는 차도 옆 정류장에서 타고, 구로디지털단지역에서 내려 횡단보도 두 번 건너 6번 출구로 안내', () => {
   const route = JSON.parse(JSON.stringify(require('../route.json'))).routes.find((r) => r.id === 'Q');
-  assert.deepEqual(route.legs.map((l) => l.type), ['walk', 'bus', 'walk']);
+  assert.deepEqual(route.legs.slice(0, 3).map((l) => l.type), ['walk', 'bus', 'walk']);   // 2026-12-03: 뒤에 2호선·3호선·금호역→집 구간 추가
   const stop = route.legs[0].points[route.legs[0].points.length - 1];
   assert.ok(!stop.median, '차도 옆 정류장');
   assert.ok(W.dist(route.legs[0].points[0], stop) < 30, '모퉁이에서 약 20m');
@@ -783,4 +783,16 @@ test('이용자 확인(2026-12-01): 퇴근 Q는 5621·금천06, 출근 B·D는 �
     assert.ok(d1 > 60 && d1 < 100 && d2 < 60, `${id}: ${Math.round(d1)}m, ${Math.round(d2)}m`);
     assert.ok(/5621은 문성초등학교에 가지 않음/.test(stop.say) && /문성초등학교에 가는지/.test(l.intro));
   }
+});
+
+test('실제 기록(2026-12-03 출근): 금천06 하차 뒤 큰길을 건널 때 차도 위에서 건넜다고 말하지 않음(동쪽 인도 근처에서 판단)', () => {
+  const route = JSON.parse(JSON.stringify(require('../route.json'))).routes.find((r) => r.id === 'E');
+  const li = route.legs.findIndex((l) => l.startMedian);
+  const tr = [[0,37.473944,126.898213,4,0.9],[7,37.473917,126.898209,4,0.5],[11,37.47384,126.898196,4,2.1],[14,37.473771,126.898218,6,2],[18,37.473736,126.898253,7,1.8],[21,37.473737,126.898298,7,1.7],[24,37.473763,126.898359,7,1.6],[27,37.473738,126.898406,5,1.5],[30,37.473737,126.89846,3,1.5],[33,37.473732,126.898515,3,1.5],[36,37.473726,126.898569,3,1.5],[39,37.473717,126.898623,3,1.5],[43,37.473697,126.898683,3,1.4],[46,37.473654,126.898689,3,1.5],[49,37.47361,126.898697,4,1.5],[53,37.473556,126.898674,3,1.7]];
+  let t = 0, at = null;
+  const eng = W.createEngine({ io: { speak() {}, vibrate() {}, beep() {}, notify() {}, onAuto: (k, f) => { if (k === 'crossed' && !at) at = f; } }, now: () => t, handsFree: true });
+  eng.start(route, li);
+  for (const [s, lat, lng, acc, speed] of tr) for (let k = 0; k < 3; k++) { t = s * 1000 + k * 1000; eng.onFix({ lat, lng, acc, heading: null, speed, t }); }
+  assert.ok(at, '건넘 판단');
+  assert.ok(at.lng >= 126.89861, `차도 위에서 판단함: ${at.lng}`);
 });

@@ -403,12 +403,12 @@
       S.vehCnt = 0;
       // 중앙 승강장에 내린 직후: 길을 건넜다고 확인하기 전에는 방향·거리 안내를 하지 않음(승강장 위의 직선 방향은 차로를 가리킴)
       if (l.startMedian && !S.crossed && HF() && l.medianLine && (l.medianLine.path || [l.medianLine.from, l.medianLine.to]).every(hasXY)) {
-        // 승강장 선(버스 진행 방향)에서 건너야 할 쪽으로 18m 넘게, 정확한 위치(15m 이내)로 3회 연속일 때만 건넌 것으로 봄.
+        // 승강장 선(버스 진행 방향)에서 건너야 할 쪽으로 22m 넘게(2026-12-03 기록: 18m는 아직 차도 위였음), 정확한 위치(15m 이내)로 3회 연속일 때만 건넌 것으로 봄.
         // 승강장을 따라 걷는 것(진행 방향 이동)은 건넘으로 세지 않음. 반대쪽 인도로 가면 한 번 알림
         if ((fix.acc || 0) <= 15) {
           const side = crossSide(l.medianLine, fix) * (l.crossTo === 'right' ? 1 : -1);   // + = 건너야 할 쪽
           const p0 = l.points.find(hasXY);
-          S.sideCnt = side >= 18 || (p0 && side > 0 && dist(fix, p0) <= 20) ? (S.sideCnt || 0) + 1 : 0;   // 또는 건너편의 첫 지점(꺾는 곳) 20m 안
+          S.sideCnt = side >= 22 || (p0 && side > 0 && dist(fix, p0) <= 20) ? (S.sideCnt || 0) + 1 : 0;   // 또는 건너편의 첫 지점(꺾는 곳) 20m 안
           S.oppCnt = side <= -18 ? (S.oppCnt || 0) + 1 : 0;
           if (S.sideCnt >= 3) { S.crossed = true; S.lastGuidePos = null; if (io.onAuto) io.onAuto('crossed', fix, `승강장 선에서 ${Math.round(side)}m`); say('길을 건넌 것으로 보고 방향 안내를 시작함.', 'queue'); }
           else if (S.oppCnt >= 3 && !S.oppSaid) { S.oppSaid = true; io.vibrate(PAT.warn); say(`반대쪽 인도일 수 있음. 가야 할 쪽은 버스가 가던 방향의 ${l.crossTo === 'right' ? '오른쪽' : '왼쪽'} 인도임. 주변 사람에게 확인하세요.`, 'high'); }
