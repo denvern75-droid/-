@@ -483,7 +483,26 @@
   };
 
   // ---------- 버튼 ----------
-  $('routeSel').onchange = (e) => { route = data.routes[+e.target.value]; refreshRec(); };
+  // 안내 중에 경로를 바꾸면 그 경로로 바로 다시 안내함(2026-12-03: 이동 중 바꿨는데 안내가 이전 경로로 계속되던 문제)
+  $('routeSel').onchange = (e) => {
+    route = data.routes[+e.target.value]; refreshRec();
+    if (!started) return;
+    const f = rawFix && Date.now() - rawFix.t < 60000 ? rawFix : null;   // 1분 넘게 위치가 없으면 지하로 봄
+    let li = 0, why = '처음';
+    if (f) {
+      let best = null;
+      route.legs.forEach((l, i) => { if (l.type !== 'walk') return; [l.start].concat(l.points || []).forEach((p) => { if (p && W.hasXY(p)) { const d = W.dist(f, p); if (!best || d < best.d) best = { d, i, name: p.name }; } }); });
+      if (best && best.d <= 700) { li = best.i; why = best.name + ' 근처'; }
+      if (f.speed > 3.5 && route.legs[li + 1] && route.legs[li + 1].type === 'bus' && route.legs[li].type === 'walk') li += 1;
+    } else {
+      const si = route.legs.findIndex((l) => l.type === 'subway');   // 지하철 안: 이 경로의 첫 지하철 구간부터
+      if (si >= 0) { li = si; why = '지하철'; }
+    }
+    localStorage.removeItem(PROG);
+    tripEvent('경로 변경', { route: route.id, leg: li, why });
+    engine.start(route, li);
+    io.speak(`경로를 ${route.name.split('.')[0]}(으)로 바꿨음. ${why}부터 안내함.`, 'queue');
+  };
   const PROG = 'walknav.prog.v1';
   const loadProg = () => { try { const q = JSON.parse(localStorage.getItem(PROG) || 'null'); return q && Date.now() - q.t < 12 * 3600 * 1000 ? q : null; } catch (e) { return null; } };
   const saveProg = () => { if (!started || !route) return; const s = engine.snapshot(); if (s) localStorage.setItem(PROG, JSON.stringify(Object.assign({ routeId: route.id, t: Date.now() }, s))); else if (engine.status().legIndex >= (route.legs || []).length) localStorage.removeItem(PROG); };
