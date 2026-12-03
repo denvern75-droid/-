@@ -337,7 +337,7 @@
       }
       S.li = i; S.pi = 0; S.stIdx = 0; S.minD = Infinity; S.busStage = 0;
       S.lastGuidePos = null; S.lastGuideAt = 0; S.warnedMissing = null; S.inCnt = 0; S.busMin = null; S.busFar = false; S.busNoteAt = 0; S.offRoute = false; S.farWarned = false; S.fixNear = false; S.farCnt = 0; S.atSaid = false; S.busRiding = false; S.medianAt = 0; S.medianRep = false; S.nearRep = 0; S.crossed = false; S.crossAskAt = 0; S.vehCnt = 0; S.inHist = []; S.prevD = null; S.closeCnt = 0; S.nearSaid = false; S.awayCnt = 0; S.farAt = 0;
-      S.legAt = now(); S.soonSaid = false; S.surfCnt = 0; S.surfWarnAt = 0; S.wentUnder = false; S.offCnt = 0; S.crossFrom = null; S.crossCnt = 0; S.nearCross = false; S.crossInfoSaid = false; S.caSaidAt = 0; S.sideCnt = 0; S.oppCnt = 0; S.oppSaid = false; S.surfAt = 0; S.surfFrom = null; S.goodCnt = 0; S.missSaid = false; S.stayAt = 0; S.minLast = Infinity; S.backCnt = 0;
+      S.holdAt = null; S.legAt = now(); S.soonSaid = false; S.surfCnt = 0; S.surfWarnAt = 0; S.wentUnder = false; S.offCnt = 0; S.crossFrom = null; S.crossCnt = 0; S.nearCross = false; S.crossInfoSaid = false; S.caSaidAt = 0; S.sideCnt = 0; S.oppCnt = 0; S.oppSaid = false; S.surfAt = 0; S.surfFrom = null; S.goodCnt = 0; S.missSaid = false; S.stayAt = 0; S.minLast = Infinity; S.backCnt = 0;
       S.lastFixAt = now(); S.gpsLost = false; S.fixInLeg = false;   // 지하 구간 동안의 무수신을 새 구간의 GPS 두절로 오인하지 않음
       const l = leg();
       if (l.type === 'bus') { S.alightAlt = false; S.busStageKeep = 0; }   // 새 버스 구간: 이전 하차 정보 지움(되돌아온 경우는 backToBus 가 복원)
@@ -353,7 +353,11 @@
       S.minD = Infinity; S.lastGuidePos = null; S.lastGuideAt = 0; S.inCnt = 0; S.inHist = []; S.prevD = null; S.closeCnt = 0; S.nearSaid = false; S.awayCnt = 0;
       const msg = (isWeak(p) ? `${p.name} 부근에 도착함. 오차가 있을 수 있으니 주변 사람이나 안내방송으로 확인하세요. ${p.say || ''}` : `${p.name} 도착. ${p.say || ''}`).trim();
       if (S.pi >= leg().points.length - 1) enterLeg(S.li + 1, msg);
-      else { S.pi++; say(msg, 'high'); }
+      else {
+        S.pi++; say(msg, 'high');
+        // 횡단보도에 도착하면 건너기 전까지(그 자리에서 12m 벗어날 때까지) 다음 목표의 방향·거리를 말하지 않음. 신호 대기 중 '정면 ○미터' 가 '가라' 로 들리지 않게(2026-12-03 이용자 지적: 구디 정류장 하차 뒤 횡단보도)
+        if (p.kind === 'crossing' && !isWeak(p)) { S.holdAt = { lat: p.lat, lng: p.lng }; S.lastGuidePos = { lat: p.lat, lng: p.lng }; S.lastGuideAt = now(); }
+      }
     }
 
     // ---------- 외부 입력 ----------
@@ -434,6 +438,10 @@
         return;
       }
       // 지하철에서 내린 직후 첫 지점이 500m 넘게 떨어져 있으면 역을 잘못 센 것일 수 있음. 정확한 위치가 연속 3회 확인될 때만 알림
+      if (S.holdAt) {   // 횡단보도 앞 대기: 건너서 12m 넘게 벗어나면 안내 재개
+        if (dist(fix, S.holdAt) < 12) return;
+        S.holdAt = null; S.lastGuidePos = null;
+      }
       const prevLegType = S.li > 0 ? S.route.legs[S.li - 1].type : null;
       if (S.pi === 0 && (prevLegType === 'subway' || prevLegType === 'indoor') && !S.fixNear && (fix.acc || 0) <= 50) {
         if (d > 500) {
@@ -491,6 +499,9 @@
       if (weak && (t.kind === 'turn' || t.kind === 'crossing') && !S.missSaid && S.minD <= 60 && d > S.minD + 25 && S.awayCnt >= 3 && (fix.acc || 0) <= 25) {
         S.missSaid = true; io.vibrate(PAT.back);
         say(`${nm(t)}을 지나쳤을 수 있음. 멈추고 주변 사람에게 ${t.ask || nm(t)}을 물어보세요.`, 'high');
+      }
+      if (t.kind === 'crossing' && !weak && d <= 15 && !S.pre[`${S.li}-${S.pi}-x`]) {   // 확인된 횡단보도 15m 전: 멈출 준비
+        S.pre[`${S.li}-${S.pi}-x`] = true; io.vibrate(PAT.warn); say('곧 횡단보도. 속도를 줄이고 점자블록에서 멈추세요.', 'high');
       }
       if (t.turn && !weak) {   // 확인되지 않은 꺾는 곳은 미리 '꺾기' 를 예고하지 않음(25m 안에 들어왔을 때 '이 근처' 로만 알림)
         const dir = t.turn === 'left' ? '왼쪽' : '오른쪽';
