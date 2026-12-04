@@ -549,7 +549,9 @@
      [{ lat: 37.4840, lng: 126.9030 }, am || idx('H') < 0 ? ['B', 1] : ['H', 2], '구로디지털단지역']].forEach(([p, to, why]) => { if (!to || idx(to[0]) < 0) return; const dd = W.dist(f, p); if (dd <= 300) cands.push({ ri: idx(to[0]), li: to[1], d: dd, why }); });   // 역 기준점은 300m 안에서만(집에서 누르면 두 역 중 하나로 잘못 고르지 않게)
     const e = data.routes[idx('E')], ae = e && e.legs.find((l) => l.type === 'bus' && l.alight && W.hasXY(l.alight));
     if (ae && Math.min(W.dist(f, ae.alight), W.hasXY(ae.alight.alt) ? W.dist(f, ae.alight.alt) : Infinity) <= 150) {   // 문성초등학교 정류장: 오전이면 출근 하차 뒤, 오후면 퇴근 출발
-      const r = idx(am ? 'E' : 'R'), rt = data.routes[r], li = am ? rt.legs.findIndex((l) => l.startMedian) : 0;
+      const south = W.dist(f, ae.alight) <= 40 && (!W.hasXY(ae.alight.alt) || W.dist(f, ae.alight) < W.dist(f, ae.alight.alt));   // 남쪽 승강장(18002, 독산 방면 하차)이면 시간과 상관없이 사무실로 가는 중(2026-12-04: 오후에 복지관에서 버스로 출근)
+      const toOffice = am || south;
+      const r = idx(toOffice ? 'E' : 'R'), rt = data.routes[r], li = toOffice ? rt.legs.findIndex((l) => l.startMedian) : 0;
       return { ri: r, li, d: 0, why: '문성초등학교 정류장' };
     }
     cands.sort((x, y) => x.d - y.d);
