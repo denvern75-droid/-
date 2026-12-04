@@ -10,6 +10,7 @@
   const saveSet = () => localStorage.setItem(LS_SET, JSON.stringify(set));
 
   let data = null, route = null, started = false;
+  let lastSpokeAt = Date.now();
   let lastFix = null, rawFix = null, watchId = null, wake = null, smoothSin = 0, smoothCos = 0, hasCompass = false;
   let actx = null, batch = [], batchTimer = null, liveAt = 0;
 
@@ -24,6 +25,7 @@
   const io = {
     // 우선순위: high = 지금 말하던 것을 끊고 말함 / queue = 이어서 반드시 말함 / normal = 말하는 중이면 버림(false 반환)
     speak(text, prio) {
+      lastSpokeAt = Date.now();
       const voiceOn = set.voice && 'speechSynthesis' in window;
       const busy = voiceOn && (speechSynthesis.speaking || speechSynthesis.pending || batch.length > 0);
       if (prio === 'normal' && busy) return false;
@@ -663,6 +665,20 @@
 
   loadData().then(() => autoSeed(false)).catch((e) => { $('now').textContent = '경로를 불러오지 못했음: ' + e.message; });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  setInterval(() => { if (started) { engine.tick(); render(); } }, 1000);   // GPS 두절 감지는 나침반 이벤트가 없어도 동작해야 함
+  setInterval(() => { if (started) { engine.tick(); render(); heartbeat(); } }, 1000);
+  // 3분 넘게 아무 말이 없으면 지금 어떤 경로·구간을 안내 중인지 짧게 알림. 위치가 경로에서 2km 넘게 떨어져 있으면 경로가 다를 수 있다고 알림
+  // (2026-12-03 이용자: 음성이 계속 안 나옴 → 방향(경로)이 달라서인지 알 수 없었음)
+  function heartbeat() {
+    if (Date.now() - lastSpokeAt < 180000) return;
+    const st = engine.status(); if (!st || !st.leg) return;
+    let far = false;
+    if (rawFix && Date.now() - rawFix.t < 30000 && rawFix.acc <= 50) {
+      let m = Infinity;
+      route.legs.forEach((l) => { [l.start, l.alight].concat(l.points || []).forEach((p) => { if (p && W.hasXY(p)) m = Math.min(m, W.dist(rawFix, p)); }); });
+      far = m > 2000 && m !== Infinity;
+    }
+    tripEvent('상태 알림', { leg: st.legIndex, far });
+    io.speak(far ? `지금 위치가 ${route.name.split('.')[0]} 경로와 2킬로미터 넘게 떨어져 있음. 경로가 다를 수 있으니 경로 바꾸기 버튼을 누르세요.` : `${route.name.split('.')[0]} 경로, ${st.leg.title} 안내 중.`, 'queue');
+  }   // GPS 두절 감지는 나침반 이벤트가 없어도 동작해야 함
   window.__walknav = { engine, get route() { return route; }, feed: (f) => { lastFix = f; if (learner) learner.onFix(f); engine.onFix(f); render(); }, feedRaw: (f) => { rawFix = f; tripFix(f); lastFix = kf.update(f); engine.onFix(lastFix); render(); } };
 })();
