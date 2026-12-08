@@ -54,6 +54,7 @@
   <section role="group" aria-label="안내 조작">
     <div class="grid">
       <button id="repeatBtn">다시 듣기</button>
+      <button id="arrBtn">버스 도착 정보</button>
       <button id="detailBtn">구간 설명 듣기</button>
       <button id="nextBtn">다음. 역이나 지점 확인</button>
       <button id="prevBtn">이전 단계</button>
@@ -115,6 +116,7 @@
   <details>
     <summary>설정</summary>
     <div class="row"><label for="rate">음성 속도</label><input type="range" id="rate" min="0.7" max="1.6" step="0.1" value="1.0" aria-valuetext="속도 1.0배"></div>
+    <div class="row"><label for="relayIn">버스 도착정보 주소(도우미가 한 번 넣음)</label><input type="url" id="relayIn" style="width:100%"></div>
     <div class="row"><label for="hfOn">버튼 없이 자동 진행. 이동 중 버튼을 누르지 않아도 단계가 넘어감</label><input type="checkbox" id="hfOn" checked style="width:44px;height:44px"></div>
     <div class="row"><label for="vibOn">진동 안내</label><input type="checkbox" id="vibOn" checked style="width:44px;height:44px"></div>
     <div class="row"><label for="beepOn">목적지 근접 비프음</label><input type="checkbox" id="beepOn" checked style="width:44px;height:44px"></div>
@@ -140,6 +142,7 @@
 <script src="learn.js"></script>
 <script src="links.js"></script>
 <script src="seed.js"></script>
+<script src="arrivals.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

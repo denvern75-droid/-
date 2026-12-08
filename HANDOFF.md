@@ -42,6 +42,12 @@
 - 붐비는 구간(구디 대각선 횡단보도, crowded) 안내는 짧은 음성(이름·거리)+진동. 횡단보도 도착 뒤 12m 벗어날 때까지 다음 방향 보류는 유지.
 - 구디 교차로: 일반 횡단보도와 대각선 횡단보도 모두 있음(이용자 확인).
 
+### 버스 실시간 도착 안내 (2026-12-08)
+- 이용자 요청: 정류장에서 "○번이 ○분 뒤 도착, ○번을 타세요"와 노선별 정거장 수(퇴근 5621·금천06 두 정거장, 출근 금천06 세 정거장 등).
+- 구현: docs/arrivals.js(해석·선택·문장), app.js announceArrivals(정류장 80m 안, 대기 중 1분마다, [버스 도착 정보] 버튼), route.json 버스 구간 boardArs·liveBuses·liveStops·alightName(서울시 OA-1095로 계산).
+- 실시간 자료는 서울시 버스도착정보(ws.bus.go.kr, 공공데이터포털 인증키 필요, http 전용)라 구글 Apps Script 중계 필요: docs/tools/bus-relay.gs. 중계 URL을 route.json busRelay 또는 앱 설정 '버스 도착정보 주소'에 넣으면 작동. 인증키는 중계 안에만 둠.
+- 미완: 인증키 발급·중계 배포(이용자 계정 필요, 도우미 1회 작업). 실제 응답으로는 아직 시험 못 함. 시험 103건.
+
 ### 세션 시작 조건
 - Claude 데스크톱 앱에서 새 세션: 환경 **로컬(이 컴퓨터)**, 작업 폴더는 이 저장소. Claude in Chrome(크롬 확장프로그램) 연결 상태.
 - 저장소가 없으면: `git clone https://github.com/denvern75-droid/-.git && cd - && git checkout claude/home-office-voice-navigation-w54zcy`

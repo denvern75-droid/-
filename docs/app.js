@@ -1,6 +1,7 @@
 /* 길동무 UI 레이어: 음성·진동·GPS·나침반·기록 모드 */
 (function () {
   'use strict';
+  const WA = window.WalkArrivals;
   const W = window.WalkNav;
   const $ = (id) => document.getElementById(id);
   const LS_ROUTE = 'walknav.route.v1', LS_SET = 'walknav.settings.v1';
@@ -672,7 +673,41 @@
   setInterval(() => { if (started) { engine.tick(); render(); heartbeat(); } }, 1000);
   // 3분 넘게 아무 말이 없으면 지금 어떤 경로·구간을 안내 중인지 짧게 알림. 위치가 경로에서 2km 넘게 떨어져 있으면 경로가 다를 수 있다고 알림
   // (2026-12-03 이용자: 음성이 계속 안 나옴 → 방향(경로)이 달라서인지 알 수 없었음)
+  // ---------- 버스 실시간 도착 안내 ----------
+  // 정류장 근처(80m 안)에서 버스를 기다리는 동안 1분마다 '○번이 ○분 뒤 도착, ○번을 타세요' 를 말함(2026-12-08 이용자 요청)
+  let arrAt = 0, arrBusy = false;
+  const relayUrl = () => (set.busRelay || (data && data.busRelay) || '').trim();
+  function boardingLeg() {
+    const st = engine.status(); if (!st || !st.leg) return null;
+    const l = st.leg, i = st.legIndex, nl = route.legs[i + 1];
+    if (l.type === 'bus' && l.boardArs && !(engine._S && engine._S.busRiding)) return l;
+    if (l.type === 'walk' && nl && nl.type === 'bus' && nl.boardArs && rawFix) {
+      const stop = (l.points || []).filter((p) => W.hasXY(p)).pop();
+      if (stop && W.dist(rawFix, stop) <= 80) return nl;
+    }
+    return null;
+  }
+  async function announceArrivals(force) {
+    const l = boardingLeg(); if (!l || arrBusy) return false;
+    if (!force && (Date.now() - arrAt < 60000 || (rawFix && rawFix.speed > 2.5))) return false;
+    const relay = relayUrl();
+    arrAt = Date.now();
+    if (!relay) { if (force) io.speak(`이 정류장에서 탈 수 있는 버스는 ${l.liveBuses.map((b) => b + '번' + (l.liveStops && l.liveStops[b] ? ' ' + l.liveStops[b] + '정거장' : '')).join(', ')}. 실시간 도착 정보는 아직 연결되지 않았음.`, 'high'); return true; }
+    arrBusy = true;
+    try {
+      const items = await WA.fetchStop(fetch, relay, l.boardArs);
+      const list = WA.pick(items, l.liveBuses);
+      tripEvent('버스 도착 정보', { ars: l.boardArs, first: list[0] ? `${list[0].route}:${list[0].sec}` : null });
+      io.speak(WA.sentence(list, l.boardName, l.liveStops, l.alightName), force ? 'high' : 'queue');
+    } catch (e) { if (force) io.speak('버스 도착 정보를 받지 못했음. 안내방송과 주변 사람에게 확인하세요.', 'high'); }
+    finally { arrBusy = false; }
+    return true;
+  }
+  if ($('arrBtn')) $('arrBtn').onclick = () => { if (!started || !boardingLeg()) return io.speak('버스 정류장 근처에서 쓸 수 있음.', 'high'); announceArrivals(true); };
+  if ($('relayIn')) { $('relayIn').value = set.busRelay || ''; $('relayIn').onchange = (e) => { set.busRelay = e.target.value.trim(); saveSet(); io.speak('버스 도착정보 주소를 저장했음.', 'high'); }; }
+
   function heartbeat() {
+    announceArrivals(false);
     if (Date.now() - lastSpokeAt < 180000) return;
     const st = engine.status(); if (!st || !st.leg) return;
     let far = false;
