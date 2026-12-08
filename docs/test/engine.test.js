@@ -628,7 +628,7 @@ test('4차: 북쪽 승강장(18001)에 내리면 그쪽 횡단보도(뒤쪽 약 
   for (let i = 0; i < 48; i++) { lat -= 8 / M4; fix(lat, al.alt.lng, 8); }
   for (let i = 0; i < 22; i++) fix(al.alt.lat, al.alt.lng, 0.4);
   assert.equal(eng.status().legIndex, bi + 1);
-  assert.ok(log.some((s) => /북쪽 승강장에 내린 것 같음. 이 경우 자료상 횡단보도는 버스가 오던 방향, 뒤쪽으로 약 25미터/.test(s)), log.slice(-4).join('|'));
+  assert.ok(log.some((s) => /북쪽에 내린 것 같음.*횡단보도가 바로 옆/.test(s)), log.slice(-4).join('|'));
   const alt = route.legs[bi + 1].crossAtAlt;
   for (let i = 0; i < 3; i++) fix(alt.lat - 3 / M4, alt.lng, 0.8);
   assert.ok(log.some((s) => /횡단보도 근처임/.test(s)));
@@ -781,7 +781,7 @@ test('이용자 확인(2026-12-01): 퇴근 Q는 5621·금천06, 출근 B·D는 �
     assert.equal(x.kind, 'crossing'); assert.equal(stop.kind, 'stop');
     const d1 = W.dist(l.start, x), d2 = W.dist(x, stop);
     assert.ok(d1 > 60 && d1 < 100 && d2 < 60, `${id}: ${Math.round(d1)}m, ${Math.round(d2)}m`);
-    assert.ok(/5621은 문성초등학교에 가지 않음/.test(stop.say) && /문성초등학교에 가는지/.test(l.intro));
+    assert.ok(/5621은 한 정거장 뒤 독산고개/.test(stop.say) && /문성초등학교에 가는지/.test(l.intro));
   }
 });
 

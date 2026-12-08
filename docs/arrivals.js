@@ -35,7 +35,8 @@
   function sentence(list, stopName, stops, alightName) {
     if (!list.length) return `${stopName || '이 정류장'}에 곧 올 탈 수 있는 버스 정보가 없음.`;
     const f = list[0], n = stops && stops[f.route];
-    const where = n ? ` ${stopsText(n)} 뒤 ${alightName || ''}에서 내림.`.replace(' 에서', '에서') : '';
+    const an = alightName && typeof alightName === 'object' ? (alightName[f.route] || alightName._ || '') : (alightName || '');   // 노선마다 내리는 정류장이 다를 수 있음(출근 5621은 독산고개)
+    const where = n ? ` ${stopsText(n)} 뒤 ${an}에서 내림.`.replace(' 에서', '에서') : '';
     const rest = list.slice(1, 3).map((x) => `${x.route}번 ${spokenMin(x.sec)}${stops && stops[x.route] && stops[x.route] !== n ? '(' + stopsText(stops[x.route]) + ')' : ''}`).join(', ');
     return `${f.route}번이 ${spokenMin(f.sec)} 도착. ${f.route}번을 타세요.${where}${rest ? ' 다음은 ' + rest + '.' : ''}`;
   }

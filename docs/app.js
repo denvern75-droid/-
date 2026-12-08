@@ -698,7 +698,7 @@
       const items = await WA.fetchStop(fetch, relay, l.boardArs);
       const list = WA.pick(items, l.liveBuses);
       tripEvent('버스 도착 정보', { ars: l.boardArs, first: list[0] ? `${list[0].route}:${list[0].sec}` : null });
-      io.speak(WA.sentence(list, l.boardName, l.liveStops, l.alightName), force ? 'high' : 'queue');
+      io.speak(WA.sentence(list, l.boardName, l.liveStops, Object.assign({ _: l.alightName }, l.liveAlight || {})), force ? 'high' : 'queue');
     } catch (e) { if (force) io.speak('버스 도착 정보를 받지 못했음. 안내방송과 주변 사람에게 확인하세요.', 'high'); }
     finally { arrBusy = false; }
     return true;

@@ -35,3 +35,11 @@ test('노선마다 내릴 곳까지 정거장 수가 다르면 함께 알림(퇴
   const b = A.pick([{ route: '금천06', msg1: '곧 도착' }, { route: '5617', msg1: '5분후' }], ['5617', '금천06']);
   assert.equal(A.sentence(b, '구로디지털단지역', { 5617: 1, 금천06: 3 }, '문성초등학교'), '금천06번이 곧 도착. 금천06번을 타세요. 세 정거장 뒤 문성초등학교에서 내림. 다음은 5617번 5분 뒤(한 정거장).');
 });
+
+test('이용자 확인(2026-12-08): 5621은 퇴근 두 정거장(구디), 출근 한 정거장(독산고개)', () => {
+  const R = require('../route.json').routes;
+  const q = R.find((r) => r.id === 'Q').legs.find((l) => l.type === 'bus'), b = R.find((r) => r.id === 'B').legs.find((l) => l.type === 'bus');
+  assert.equal(q.liveStops['5621'], 2); assert.equal(b.liveStops['5621'], 1);
+  const list = A.pick([{ route: '5621', msg1: '2분후' }], b.liveBuses);
+  assert.match(A.sentence(list, '구로디지털단지역', b.liveStops, Object.assign({ _: b.alightName }, b.liveAlight)), /5621번을 타세요. 한 정거장 뒤 독산고개·금천구가족문화센터\(큰길 서쪽\)에서 내림/);
+});
