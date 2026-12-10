@@ -476,7 +476,10 @@
     const file = new File([text], name, { type: 'text/plain' });
     const download = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove(); return true; } catch (e) { return false; } };
     try {
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: '길동무 이동 기록' }); io.speak(`이동 기록 ${all.length}건을 보냈음.`, 'high'); return; }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        io.speak('공유 창에서 드라이브를 고르고 저장을 누르면, Claude가 구글 드라이브에서 바로 읽을 수 있음.', 'high');
+        await navigator.share({ files: [file], title: '길동무 이동 기록' }); io.speak(`이동 기록 ${all.length}건을 보냈음.`, 'high'); return;
+      }
       throw new Error('파일 공유 미지원');
     } catch (e) {
       if (e && e.name === 'AbortError') return io.speak('보내기 창을 닫았음. 다시 누르면 다시 열림.', 'high');
@@ -487,9 +490,19 @@
 
   // ---------- 버튼 ----------
   // 안내 중에 경로를 바꾸면 그 경로로 바로 다시 안내함(2026-12-03: 이동 중 바꿨는데 안내가 이전 경로로 계속되던 문제)
-  if ($('cycleBtn')) $('cycleBtn').onclick = () => {   // 한 번 누를 때마다 다음 경로(출근·퇴근 주요 경로 순서)로 바꾸고 이름을 읽음
-    const order = ['E', 'R', 'Q', 'H', 'B', 'D', 'G'].map((id) => data.routes.findIndex((r) => r.id === id)).filter((i) => i >= 0);
-    const cur = order.indexOf(+$('routeSel').value), next = order[(cur + 1) % order.length];
+  // 2026-12-10 기록: 안내 시작 뒤 25초 만에 경로가 바뀜 → 안내 시작 버튼이 숨으면서 그 자리에 오던 [경로 바꾸기]가 두 번째 탭에 눌린 것으로 판단.
+  // 버튼을 조작 묶음 끝으로 옮기고, 안내 중에는 15초 안에 두 번 눌러야 바뀌게 함
+  let cycleArm = 0;
+  if ($('cycleBtn')) $('cycleBtn').onclick = () => {
+    if (started && Date.now() - cycleArm > 15000) { cycleArm = Date.now(); const nxt = nextCycle(); io.speak(`경로를 ${data.routes[nxt].name.split('.')[0]}(으)로 바꿉니다. 맞으면 한 번 더 누르세요.`, 'high'); return; }
+    cycleArm = 0; doCycle();
+  };
+  function nextCycle() {
+    const order = ['E', 'R', 'Q', 'H', 'B', 'D', 'G', 'S'].map((id) => data.routes.findIndex((r) => r.id === id)).filter((i) => i >= 0);
+    const cur = order.indexOf(+$('routeSel').value); return order[(cur + 1) % order.length];
+  }
+  function doCycle() {   // 다음 경로(출근·퇴근 주요 경로 순서)로 바꾸고 이름을 읽음
+    const next = nextCycle();
     $('routeSel').value = next;
     if (started) $('routeSel').onchange({ target: $('routeSel') });
     else { route = data.routes[next]; refreshRec(); io.speak(`${data.routes[next].name}. 안내 시작을 누르면 이 경로로 시작함.`, 'high'); }
