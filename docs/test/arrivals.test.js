@@ -43,3 +43,14 @@ test('이용자 확인(2026-12-08): 5621은 퇴근 두 정거장(구디), 출근
   const list = A.pick([{ route: '5621', msg1: '2분후' }], b.liveBuses);
   assert.match(A.sentence(list, '구로디지털단지역', b.liveStops, Object.assign({ _: b.alightName }, b.liveAlight)), /5621번을 타세요. 한 정거장 뒤 독산고개·금천구가족문화센터\(큰길 서쪽\)에서 내림/);
 });
+
+test('이용자 요청(2026-12-11): 정류장 도착 시 사무실 쪽 버스를 하나씩 읽음(KT구로지사: 500·5530 한 정거장, 5535 두 정거장)', () => {
+  const D = require('../data/to-office.json').stops;
+  const kt = D['21114'];
+  assert.ok(kt, 'KT구로지사(21114)');
+  const s = A.officeSentence(kt, 8);
+  assert.match(s, /^KT구로지사 정류장, 다음 정류장 구로디지털단지역 방면. 사무실 쪽 버스: 문성초등학교 가운데 승강장까지 500번 한 정거장, 5530번 한 정거장/);
+  assert.match(s, /5535번 두 정거장/);
+  assert.match(A.officeSentence(D['21002'], 8), /독산고개\(큰길 서쪽\)까지 5621번 한 정거장/);
+  assert.ok(!D['18002'], '내리는 정류장 자체는 출발 정류장 목록에 없음');
+});

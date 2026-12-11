@@ -719,7 +719,34 @@
   if ($('arrBtn')) $('arrBtn').onclick = () => { if (!started || !boardingLeg()) return io.speak('버스 정류장 근처에서 쓸 수 있음.', 'high'); announceArrivals(true); };
   if ($('relayIn')) { $('relayIn').value = set.busRelay || ''; $('relayIn').onchange = (e) => { set.busRelay = e.target.value.trim(); saveSet(); io.speak('버스 도착정보 주소를 저장했음.', 'high'); }; }
 
+  // ---------- 정류장 도착 자동 안내: 사무실 쪽 버스 번호 ----------
+  // 버스 정류장 25m 안에 8초 머물면(걷는 속도 이하) 그 정류장에서 사무실 쪽으로 가는 버스를 하나씩 읽음. 같은 정류장은 10분에 한 번.
+  // 말로 묻지 않아도 나오게 함(2026-12-11 이용자: 길에서는 음성 인식이 잘 안 됨)
+  let toOffice = null, stopHere = null, stopSince = 0; const stopSaid = {};
+  fetch('data/to-office.json', { cache: 'no-cache' }).then((r) => r.json()).then((j) => { toOffice = j.stops || {}; }).catch(() => {});
+  async function stopArrivalCheck() {
+    if (!toOffice || !rawFix || Date.now() - rawFix.t > 10000 || rawFix.acc > 25 || rawFix.speed > 2) { stopHere = null; return; }
+    let best = null;
+    for (const ars in toOffice) { const e = toOffice[ars], dd = W.dist(rawFix, { lat: e.la, lng: e.lo }); if (dd <= 25 && (!best || dd < best.d)) best = { ars, e, d: dd }; }
+    if (!best) { stopHere = null; return; }
+    if (!stopHere || stopHere !== best.ars) { stopHere = best.ars; stopSince = Date.now(); return; }
+    if (Date.now() - stopSince < 8000 || (stopSaid[best.ars] && Date.now() - stopSaid[best.ars] < 600000)) return;
+    const bl = boardingLeg(); if (bl && bl.boardArs === best.ars) return;   // 경로 안내 중인 정류장은 경로 쪽 도착 안내가 맡음
+    stopSaid[best.ars] = Date.now();
+    tripEvent('정류장 도착', { ars: best.ars, name: best.e.n, m: Math.round(best.d) });
+    io.vibrate && io.vibrate([120, 80, 120]);
+    io.speak(WA.officeSentence(best.e, 8), 'queue');
+    const relay = relayUrl();
+    if (relay) {   // 실시간 정보가 연결돼 있으면 먼저 오는 버스도 알림
+      try {
+        const list = WA.pick(await WA.fetchStop(fetch, relay, best.ars), best.e.b.map((x) => x[0]));
+        if (list.length) { const st = {}, wh = {}; best.e.b.forEach(([rt, n, w]) => { st[rt] = n; wh[rt] = w; }); io.speak(WA.sentence(list, best.e.n, st, wh), 'queue'); }
+      } catch (e) { /* 실시간 실패 시 노선 안내만 */ }
+    }
+  }
+
   function heartbeat() {
+    stopArrivalCheck();
     announceArrivals(false);
     if (Date.now() - lastSpokeAt < 180000) return;
     const st = engine.status(); if (!st || !st.leg) return;

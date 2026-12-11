@@ -47,5 +47,14 @@
     const j = await r.json();
     return j.items || [];
   }
-  return { parseMsg, pick, sentence, fetchStop };
+  // 정류장에 도착했을 때 사무실 쪽으로 가는 버스를 하나씩 읽음(2026-12-11 이용자 요청). entry: to-office.json 의 정류장 항목
+  // 내리는 곳별로 묶고, 정거장 수가 적은 순서. 너무 길지 않게 최대 limit 대
+  function officeSentence(entry, limit) {
+    const bs = (entry.b || []).slice(0, limit || 8), groups = [];
+    bs.forEach(([rt, n, where]) => { let g = groups.find((x) => x.where === where); if (!g) groups.push(g = { where, list: [] }); g.list.push(`${rt}번 ${stopsText(n)}`); });
+    const dir = entry.nx ? `, 다음 정류장 ${entry.nx} 방면` : '';
+    if (!groups.length) return `${entry.n} 정류장${dir}. 사무실 쪽으로 가는 버스 정보가 없음.`;
+    return `${entry.n} 정류장${dir}. 사무실 쪽 버스: ` + groups.map((g) => `${g.where}까지 ${g.list.join(', ')}`).join('. ') + '.';
+  }
+  return { parseMsg, pick, sentence, fetchStop, officeSentence };
 });
