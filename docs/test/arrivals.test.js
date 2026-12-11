@@ -54,3 +54,16 @@ test('이용자 요청(2026-12-11): 정류장 도착 시 사무실 쪽 버스를
   assert.match(A.officeSentence(D['21002'], 8), /독산고개\(큰길 서쪽\)까지 5621번 한 정거장/);
   assert.ok(!D['18002'], '내리는 정류장 자체는 출발 정류장 목록에 없음');
 });
+
+test('이용자 요청(2026-12-11): 정류장 자동 안내는 위치가 아니라 경로 흐름으로 판단(구디 6번 출구로 나온 출근은 안내, 6번 출구로 들어가는 귀가는 안내 안 함)', () => {
+  const R = require('../route.json').routes, g = (id) => R.find((r) => r.id === id);
+  const B = g('B'), Q = g('Q'), H = g('H'), E = g('E');
+  const bWalk = B.legs.findIndex((l) => l.type === 'walk' && /6번 출구로/.test(l.title));
+  assert.equal(A.shouldAnnounceOffice(B, bWalk), true, '출근: 6번 출구로 나와 정류장으로');
+  const qWalk = Q.legs.findIndex((l) => l.type === 'walk' && /6번 출구/.test(l.title));
+  assert.equal(A.shouldAnnounceOffice(Q, qWalk), false, '귀가: 정류장에서 6번 출구로 들어감');
+  assert.equal(A.shouldAnnounceOffice(H, 2), false);
+  assert.equal(A.shouldAnnounceOffice(B, 0), false, '지하철 안');
+  assert.equal(A.shouldAnnounceOffice(E, 0), false, '집에서 지하철역으로 가는 길');
+  assert.equal(A.shouldAnnounceOffice(E, E.legs.findIndex((l) => l.type === 'walk' && l.points && l.points.some((p) => p.kind === 'stop'))), true, '여의도역 6번 출구에서 정류장으로');
+});

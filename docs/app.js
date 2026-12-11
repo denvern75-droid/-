@@ -725,6 +725,8 @@
   let toOffice = null, stopHere = null, stopSince = 0; const stopSaid = {};
   fetch('data/to-office.json', { cache: 'no-cache' }).then((r) => r.json()).then((j) => { toOffice = j.stops || {}; }).catch(() => {});
   async function stopArrivalCheck() {
+    const stc = engine.status();
+    if (!stc || !WA.shouldAnnounceOffice(route, stc.legIndex)) { stopHere = null; return; }   // 경로 흐름상 사무실로 가는 중일 때만
     if (!toOffice || !rawFix || Date.now() - rawFix.t > 10000 || rawFix.acc > 25 || rawFix.speed > 2) { stopHere = null; return; }
     let best = null;
     for (const ars in toOffice) { const e = toOffice[ars], dd = W.dist(rawFix, { lat: e.la, lng: e.lo }); if (dd <= 25 && (!best || dd < best.d)) best = { ars, e, d: dd }; }

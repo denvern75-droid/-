@@ -56,5 +56,15 @@
     if (!groups.length) return `${entry.n} 정류장${dir}. 사무실 쪽으로 가는 버스 정보가 없음.`;
     return `${entry.n} 정류장${dir}. 사무실 쪽 버스: ` + groups.map((g) => `${g.where}까지 ${g.list.join(', ')}`).join('. ') + '.';
   }
-  return { parseMsg, pick, sentence, fetchStop, officeSentence };
+  // 정류장 도착 자동 안내를 할지: 위치가 아니라 앞뒤 구간(경로 흐름)으로 판단(2026-12-11 이용자: 구디 6번 출구와 정류장이 거의 같은 자리라 GPS로는 구분 불가)
+  // 퇴근·귀가 경로이거나, 지금 구간 다음이 지하철·역 안(출구로 들어가는 길)이면 사무실 쪽 버스를 읽지 않음
+  function shouldAnnounceOffice(route, legIndex) {
+    if (!route || !route.legs) return false;
+    if (/^(R|Q|H)$/.test(route.id) || /퇴근|귀가/.test(route.name || '')) return false;
+    const l = route.legs[legIndex], nl = route.legs[legIndex + 1];
+    if (!l || l.type === 'subway' || l.type === 'indoor') return false;
+    if (l.type === 'walk' && nl && (nl.type === 'subway' || nl.type === 'indoor')) return false;
+    return true;
+  }
+  return { parseMsg, pick, sentence, fetchStop, officeSentence, shouldAnnounceOffice };
 });
