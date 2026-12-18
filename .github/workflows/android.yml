@@ -31,7 +31,7 @@ jobs:
             -Pandroid.injected.signing.key.alias=gildongmu \
             -Pandroid.injected.signing.key.password=gildongmu-sideload
           cp app/build/outputs/apk/release/app-release.apk $GITHUB_WORKSPACE/gildongmu.apk
-      - name: 설치 파일 올리기(고정 주소: releases/download/android-latest/gildongmu.apk)
+      - name: "설치 파일 올리기 (고정 주소 releases/download/android-latest/gildongmu.apk)"
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
