@@ -99,6 +99,7 @@
 - 현장 기록(접힌 메뉴): 걸으며 자동 기록, 지점에서 여기 저장, 지도 앱 공유로 받기. 기존 위치와 60~80m 넘게 다른 기록은 반영하지 않고 보류함.
 
 ## 6. 설치
+- **안드로이드 앱(권장, 2026-12-18~):** 화면이 꺼져도 안내가 이어짐. 저장소 `ANDROID-INSTALL.md` 순서대로 도우미가 1회 설치. 설치 파일: https://github.com/denvern75-droid/-/releases/download/android-latest/gildongmu.apk
 - HTTPS 주소가 필요함. GitHub Pages: 저장소 Settings → Pages → 브랜치 `claude/home-office-voice-navigation-w54zcy`, 폴더 `/docs`. 안드로이드 크롬에서 열어 홈 화면에 추가.
 - 이 설정은 아직 되어 있는지 확인하지 못했음.
 
