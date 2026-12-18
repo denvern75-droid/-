@@ -1,0 +1,42 @@
+name: 길동무 안드로이드 앱(APK) 빌드
+on:
+  push:
+    branches: [claude/home-office-voice-navigation-w54zcy]
+    paths: ['android-app/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npx cap sync android
+      - name: APK 빌드(서명 포함)
+        working-directory: android-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/android-app/signing/gildongmu.keystore \
+            -Pandroid.injected.signing.store.password=gildongmu-sideload \
+            -Pandroid.injected.signing.key.alias=gildongmu \
+            -Pandroid.injected.signing.key.password=gildongmu-sideload
+          cp app/build/outputs/apk/release/app-release.apk $GITHUB_WORKSPACE/gildongmu.apk
+      - name: 설치 파일 올리기(고정 주소: releases/download/android-latest/gildongmu.apk)
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view android-latest >/dev/null 2>&1 || gh release create android-latest --target "${GITHUB_SHA}" --title "길동무 안드로이드 앱" --notes "폰에서 gildongmu.apk 를 받아 설치. 화면 내용은 GitHub Pages에서 자동 업데이트됨." --prerelease
+          gh release upload android-latest gildongmu.apk --clobber
+      - uses: actions/upload-artifact@v4
+        with: { name: gildongmu-apk, path: gildongmu.apk }

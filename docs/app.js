@@ -24,12 +24,21 @@
   }
   if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 
+  // ---------- 안드로이드 앱(Capacitor) 연결 ----------
+  // 안드로이드 앱 안에서 열리면 위치는 백그라운드 위치 플러그인(화면이 꺼져도 '안내 중' 알림과 함께 계속 받음),
+  // 음성은 안드로이드 음성 엔진으로 냄. 웹(크롬)에서는 기존 방식 그대로(2026-12-18 이용자 결정: 안드로이드 형태로 전환)
+  const CAP = window.Capacitor;
+  const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
+  const NP = NATIVE ? { geo: CAP.registerPlugin('BackgroundGeolocation'), tts: CAP.registerPlugin('TextToSpeech'), noti: CAP.registerPlugin('LocalNotifications') } : null;
+  let nativeBusy = 0;
+  const nativeSay = (s) => { nativeBusy++; NP.tts.speak({ text: s, lang: 'ko-KR', rate: set.rate, queueStrategy: 1 }).catch(() => {}).finally(() => { nativeBusy = Math.max(0, nativeBusy - 1); }); };
+  const nativeStop = () => { nativeBusy = 0; NP.tts.stop().catch(() => {}); };
   const io = {
     // 우선순위: high = 지금 말하던 것을 끊고 말함 / queue = 이어서 반드시 말함 / normal = 말하는 중이면 버림(false 반환)
     speak(text, prio) {
       lastSpokeAt = Date.now();
-      const voiceOn = set.voice && 'speechSynthesis' in window;
-      const busy = voiceOn && (speechSynthesis.speaking || speechSynthesis.pending || batch.length > 0);
+      const voiceOn = set.voice && (NATIVE || 'speechSynthesis' in window);
+      const busy = voiceOn && (NATIVE ? nativeBusy > 0 || batch.length > 0 : (speechSynthesis.speaking || speechSynthesis.pending || batch.length > 0));
       if (prio === 'normal' && busy) return false;
       const live = $('now'), tNow = Date.now();        // 화면낭독기가 읽는 문장도 낭독용으로 정리
       if (!voiceOn && prio === 'queue' && tNow - liveAt < 1500) live.textContent += ' ' + W.spoken(text);   // 음성 끔 모드: 같은 순간의 이어지는 문장이 앞 문장(예: 내리세요)을 덮어쓰지 않게 이어 붙임
@@ -37,10 +46,11 @@
       liveAt = tNow;
       if (!voiceOn) return true;
       const utter = (t) => W.spoken(t).split(/(?<=[.?!])\s+/).filter(Boolean).forEach((s) => {   // 문장 단위로 읽어 중간에 끊기지 않게
+        if (NATIVE) return nativeSay(s);
         const u = new SpeechSynthesisUtterance(s); u.lang = 'ko-KR'; u.rate = set.rate; if (koVoice) u.voice = koVoice; speechSynthesis.speak(u);
       });
       if (prio === 'high') {                           // 취소 직후 바로 말하면 누락되는 기기가 있어 60ms 뒤에 말함
-        speechSynthesis.cancel(); batch = [text]; clearTimeout(batchTimer);
+        if (NATIVE) nativeStop(); else speechSynthesis.cancel(); batch = [text]; clearTimeout(batchTimer);
         batchTimer = setTimeout(() => { const b = batch; batch = []; b.forEach(utter); }, 60);
       } else if (batch.length) batch.push(text);       // 대기 중인 high 뒤에 순서대로 이어 붙임(순서 뒤집힘 방지)
       else utter(text);
@@ -91,8 +101,22 @@
   // ---------- 센서 ----------
   function startGeo() {
     if (watchId != null) return;
+    if (NATIVE) {   // 안드로이드 앱: 화면이 꺼져도 위치를 계속 받음(상단에 '길동무 안내 중' 알림이 뜸)
+      watchId = 'native';
+      NP.noti.requestPermissions().catch(() => {}).finally(() => {
+        NP.geo.addWatcher({ backgroundTitle: '길동무 안내 중', backgroundMessage: '화면이 꺼져도 길 안내를 계속함.', requestPermissions: true, stale: false, distanceFilter: 0 },
+          (loc, err) => {
+            if (err) { const t = Date.now(); if (t - geoErr.t < 90000) return; geoErr = { code: 1, t }; io.speak(err.code === 'NOT_AUTHORIZED' ? '위치 권한이 없음. 위치를 항상 허용으로 바꿔 주세요.' : '위치를 받지 못하고 있음.', 'queue'); if (err.code === 'NOT_AUTHORIZED') NP.geo.openSettings().catch(() => {}); return; }
+            if (loc) onPos({ coords: { latitude: loc.latitude, longitude: loc.longitude, accuracy: loc.accuracy, heading: loc.bearing, speed: loc.speed } });
+          }).then((id) => { watchId = id; }).catch(() => { watchId = null; });
+      });
+      return;
+    }
     if (!navigator.geolocation) { io.speak('이 기기는 위치 기능을 지원하지 않음', 'high'); return; }
-    watchId = navigator.geolocation.watchPosition((p) => {
+    watchId = navigator.geolocation.watchPosition((p) => onPos(p), (e) => onGeoErr(e), { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  }
+  function onPos(p) {
+    {
       const prevT = rawFix ? rawFix.t : 0;
       if (prevT && Date.now() - prevT >= 60000) flowCtx.surfacedAt = Date.now();   // 1분 넘게 위치가 없다가 다시 잡힘: 지하(지하철)에서 막 나옴
       if (Number.isFinite(p.coords.speed) && p.coords.speed > 4) flowCtx.fastAt = Date.now();   // 차량 속도: 버스·차에 타고 있었음
@@ -103,9 +127,11 @@
       lastFix = kf.update(rawFix);       // 안내는 칼만 평활 값으로
       if (learner) learner.onFix(lastFix);
       engine.onFix(lastFix); render();
-    }, (e) => { const t = Date.now(); if (t - geoErr.t < 90000) return; geoErr = { code: e.code, t }; if (e.code === 3) return; /* 위치 확인 지연은 엔진의 GPS 안내가 대신 알림 */ io.speak(e.code === 1 ? '위치 권한이 꺼져 있음. 설정에서 위치 권한을 허용해 주세요.' : e.code === 2 ? '위치를 잡을 수 없음. GPS를 켜고 하늘이 트인 곳으로 이동해 주세요.' : '위치 확인이 늦어지고 있음. 잠시 기다려 주세요.', 'queue'); },
-    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+    }
   }
+  function onGeoErr(e) { const t = Date.now(); if (t - geoErr.t < 90000) return; geoErr = { code: e.code, t }; if (e.code === 3) return; /* 위치 확인 지연은 엔진의 GPS 안내가 대신 알림 */ io.speak(e.code === 1 ? '위치 권한이 꺼져 있음. 설정에서 위치 권한을 허용해 주세요.' : e.code === 2 ? '위치를 잡을 수 없음. GPS를 켜고 하늘이 트인 곳으로 이동해 주세요.' : '위치 확인이 늦어지고 있음. 잠시 기다려 주세요.', 'queue'); }
+  // 안내를 모두 마치면 안드로이드 위치 감시를 멈춤(알림·배터리)
+  function stopNativeGeo() { if (NATIVE && watchId && watchId !== 'native') { NP.geo.removeWatcher({ id: watchId }).catch(() => {}); watchId = null; } }
   async function startCompass() {
     try {
       if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
@@ -620,7 +646,7 @@
     if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
     if (!started) return;
     try { if (!wake || wake.released) wake = await navigator.wakeLock.request('screen'); } catch (e) { /* 지원 안 함 */ }
-    if (hiddenAt && Date.now() - hiddenAt >= 10000) { tripEvent('화면 꺼짐', { sec: Math.round((Date.now() - hiddenAt) / 1000) }); io.speak('화면이 꺼져 있는 동안 안내가 멈췄었음. 지금 위치로 다시 안내함.', 'high'); engine.repeat(); }
+    if (hiddenAt && Date.now() - hiddenAt >= 10000 && !NATIVE) { /* 안드로이드 앱은 화면이 꺼져도 안내가 이어지므로 알리지 않음 */ tripEvent('화면 꺼짐', { sec: Math.round((Date.now() - hiddenAt) / 1000) }); io.speak('화면이 꺼져 있는 동안 안내가 멈췄었음. 지금 위치로 다시 안내함.', 'high'); engine.repeat(); }
     hiddenAt = 0;
   });
   $('restartBtn').onclick = () => {
@@ -784,6 +810,7 @@
   }
 
   function heartbeat() {
+    { const st0 = engine.status(); if (NATIVE && st0 && route && st0.legIndex >= route.legs.length) stopNativeGeo(); }
     autoRouteCheck();
     stopArrivalCheck();
     announceArrivals(false);

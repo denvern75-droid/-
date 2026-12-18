@@ -63,6 +63,15 @@
 - app.js autoRouteCheck: 정확한 위치(30m 이내)가 현재 경로의 남은 지점들(engine.routeFit)과 400m 넘게 떨어진 상태가 45초 이어지면 pickStart로 그 자리의 경로·구간을 골라 바꿈(400m 안 후보만, '집 근처' 기본값 제외). 달리는 중(90초 안 차량 속도)·지하 구간·버스 구간에서 걷는 속도가 아닐 때는 판단 안 함. 바꾼 뒤 3분 유지. 음성으로 알림, 이동 기록 '경로 자동 전환'.
 - 12-18 기록 분석: 말이 없던 때는 모두 화면 꺼짐(97분·48분·6분·2분). 안드로이드 전용 앱(Capacitor+백그라운드 위치·음성) 검토 보고, 이용자 결정 대기. 시험 108건.
 
+### 안드로이드 앱 전환 (2026-12-18, 이용자 결정)
+- 이유: 웹앱은 화면이 꺼지면 위치·음성이 멈춤(기록상 말이 없던 시간은 모두 화면 꺼짐).
+- 구성: android-app/ (Capacitor 9, appId kr.gildongmu.app, 앱 이름 길동무). 화면 내용은 server.url=GitHub Pages(docs/)에서 불러와 웹 수정이 앱에 자동 반영(재설치 불필요).
+- 플러그인: @capacitor-community/background-geolocation 2.0.0(포그라운드 서비스 '길동무 안내 중' 알림, useLegacyBridge true), @capacitor-community/text-to-speech 9.0.0(ko-KR), @capacitor/local-notifications 9.0.0(알림 권한 요청).
+- docs/app.js: NATIVE(Capacitor 안)일 때 위치는 BackgroundGeolocation.addWatcher, 음성은 TextToSpeech, 안내 종료 시 감시 중지. 웹에서는 기존 그대로.
+- 빌드: .github/workflows/android.yml(Node 24 필요: cap CLI 9 요구) → assembleRelease, android-app/signing/gildongmu.keystore(직접 설치용 공개 서명키, 비밀번호 gildongmu-sideload)로 서명 → Release 'android-latest'의 gildongmu.apk(고정 주소).
+- 로컬에서 cap 명령은 `npx -y node@24 node_modules/@capacitor/cli/bin/capacitor sync android`.
+- 미확인: 실제 기기 설치·백그라운드 동작(삼성 배터리 최적화), Actions 빌드 성공 여부.
+
 ### 세션 시작 조건
 - Claude 데스크톱 앱에서 새 세션: 환경 **로컬(이 컴퓨터)**, 작업 폴더는 이 저장소. Claude in Chrome(크롬 확장프로그램) 연결 상태.
 - 저장소가 없으면: `git clone https://github.com/denvern75-droid/-.git && cd - && git checkout claude/home-office-voice-navigation-w54zcy`
