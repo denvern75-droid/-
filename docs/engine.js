@@ -768,5 +768,15 @@
     return { start, repeat, next, skipLeg, prevLeg, onFix, onCompass, tick: checkSilence, setHandsFree(v) { handsFree = !!v; }, detail, snapshot, restore, status, _S: S };
   }
 
-  return { createEngine, spoken, robustFuse, geoMedian, createKalman, median, medianPoint, spreadM, REC, dist, bearing, norm180, segDist, clock, cardinal, fmtDist, compassHeading, PAT, hasXY };
+  // 지금 위치가 경로(현재 구간 앞뒤)와 얼마나 떨어져 있는지(m). 경로 자동 전환 판단용(2026-12-18 이용자 요청)
+  // 현재 구간의 바로 앞 구간부터 끝까지의 좌표(출발점·지점·하차 정류장) 중 가장 가까운 거리. 좌표가 없으면 Infinity
+  function routeFit(route, legIndex, fix) {
+    let m = Infinity;
+    (route && route.legs || []).forEach((l, i) => {
+      if (i < legIndex - 1) return;
+      [l.start, l.alight, l.alight && l.alight.alt].concat(l.points || []).forEach((p) => { if (hasXY(p)) m = Math.min(m, dist(fix, p)); });
+    });
+    return m;
+  }
+  return { routeFit, createEngine, spoken, robustFuse, geoMedian, createKalman, median, medianPoint, spreadM, REC, dist, bearing, norm180, segDist, clock, cardinal, fmtDist, compassHeading, PAT, hasXY };
 });

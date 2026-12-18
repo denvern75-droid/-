@@ -753,7 +753,38 @@
     }
   }
 
+  // ---------- 경로 자동 전환 ----------
+  // 선택된 경로와 실제 가는 방향이 다르면 자동으로 맞는 경로로 바꿈(2026-12-18 이용자 요청).
+  // 판단: 정확한 위치(30m 이내)가 지금 경로의 남은 지점들과 400m 넘게 떨어진 상태가 45초 이어지고, 그 자리에서 고른 경로·구간이 지금과 다를 때.
+  // 버스·차량으로 달리는 중(최근 90초 차량 속도)과 지하 구간에서는 판단하지 않음(달리는 동안은 어느 버스인지 위치로 구분이 어려움). 바꾼 뒤 3분은 다시 바꾸지 않음
+  let misfitSince = 0, lastAutoSwitch = 0;
+  function autoRouteCheck() {
+    const st = engine.status(); if (!st || !st.leg || !rawFix) return;
+    if (Date.now() - rawFix.t > 10000 || rawFix.acc > 30) return;
+    if (st.leg.type === 'subway' || st.leg.type === 'indoor') { misfitSince = 0; return; }
+    if (flowCtx.fastAt && Date.now() - flowCtx.fastAt < 90000) { misfitSince = 0; return; }
+    if (st.leg.type === 'bus' && !(rawFix.speed >= 0.4 && rawFix.speed <= 2.5)) { misfitSince = 0; return; }   // 버스 구간에서는 걷는 속도가 이어질 때만(정체로 오래 서 있는 버스를 하차로 오인하지 않게)
+    if (Date.now() - lastAutoSwitch < 180000) return;
+    const fit = W.routeFit(route, st.legIndex, rawFix);
+    if (!(fit > 400) || fit === Infinity) { misfitSince = 0; return; }
+    if (!misfitSince) { misfitSince = Date.now(); return; }
+    if (Date.now() - misfitSince < 45000) return;
+    misfitSince = 0;
+    const pick = pickStart(rawFix);
+    if (!pick || /^집 근처로 보고/.test(pick.why || '') || pick.d > 400) return;   // 근처에 맞는 경로 지점이 없으면 바꾸지 않음
+    const nr = data.routes[pick.ri];
+    let li = pick.li;
+    if (nr === route && li === st.legIndex) return;
+    lastAutoSwitch = Date.now();
+    route = nr; $('routeSel').value = pick.ri; refreshRec();
+    localStorage.removeItem(PROG);
+    tripEvent('경로 자동 전환', { route: nr.id, leg: li, near: pick.why, m: Math.round(pick.d), fit: Math.round(fit) });
+    engine.start(nr, li);
+    io.speak(`가는 방향이 다른 경로와 맞아 ${nr.name.split('.')[0]} 경로로 바꿨음. ${pick.why || ''} 근처부터 안내함.`, 'high');
+  }
+
   function heartbeat() {
+    autoRouteCheck();
     stopArrivalCheck();
     announceArrivals(false);
     if (Date.now() - lastSpokeAt < 180000) return;

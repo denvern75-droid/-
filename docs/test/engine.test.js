@@ -827,3 +827,13 @@ test('이용자 확인(2026-12-03): 구디 교차로는 대각선 횡단보도, 
   assert.ok(!log.slice(1).some((s) => /시 방향/.test(s)), '시계 방향 긴 안내는 생략');
   assert.ok(vib.length >= 2, '진동도 함께');
 });
+
+test('경로 자동 전환용 거리(2026-12-18): 출근 신금호 경로로 잡혔는데 금호역 쪽에 있으면 경로와 400m 넘게 떨어짐', () => {
+  const R = require('../route.json').routes, E = R.find((r) => r.id === 'E'), D = R.find((r) => r.id === 'D');
+  const 금호역 = { lat: 37.5485, lng: 127.0168 };
+  assert.ok(W.routeFit(E, 0, 금호역) > 400, `${Math.round(W.routeFit(E, 0, 금호역))}m`);
+  assert.ok(W.routeFit(D, 0, 금호역) < 400);
+  // 퇴근 여의도 경로(R) 버스 구간인데 구디에서 내려 걷는 중 → 400m 넘게 떨어짐(5623 하차 정류장은 여의도)
+  const Rr = R.find((r) => r.id === 'R'), bi = Rr.legs.findIndex((l) => l.type === 'bus');
+  assert.ok(W.routeFit(Rr, bi, { lat: 37.48403, lng: 126.90254 }) > 400);
+});
