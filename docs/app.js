@@ -29,7 +29,17 @@
   // 음성은 안드로이드 음성 엔진으로 냄. 웹(크롬)에서는 기존 방식 그대로(2026-12-18 이용자 결정: 안드로이드 형태로 전환)
   const CAP = window.Capacitor;
   const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
-  const NP = NATIVE ? { geo: CAP.registerPlugin('BackgroundGeolocation'), tts: CAP.registerPlugin('TextToSpeech'), noti: CAP.registerPlugin('LocalNotifications') } : null;
+  // 앱 안의 연결 장치(native-bridge)에는 registerPlugin 이 없음(2026-12-18 첫 실행에서 앱 전체가 멈춘 원인) → nativePromise·nativeCallback 으로 직접 부름
+  const nCall = (pl, m, o) => { try { return CAP.nativePromise(pl, m, o || {}); } catch (e) { return Promise.reject(e); } };
+  const NP = NATIVE ? {
+    geo: {
+      addWatcher: (o, cb) => { try { return Promise.resolve(CAP.nativeCallback('BackgroundGeolocation', 'addWatcher', o, cb)); } catch (e) { return Promise.reject(e); } },
+      removeWatcher: (o) => nCall('BackgroundGeolocation', 'removeWatcher', o),
+      openSettings: () => nCall('BackgroundGeolocation', 'openSettings'),
+    },
+    tts: { speak: (o) => nCall('TextToSpeech', 'speak', o), stop: () => nCall('TextToSpeech', 'stop') },
+    noti: { requestPermissions: () => nCall('LocalNotifications', 'requestPermissions') },
+  } : null;
   let nativeBusy = 0;
   const nativeSay = (s) => { nativeBusy++; NP.tts.speak({ text: s, lang: 'ko-KR', rate: set.rate, queueStrategy: 1 }).catch(() => {}).finally(() => { nativeBusy = Math.max(0, nativeBusy - 1); }); };
   const nativeStop = () => { nativeBusy = 0; NP.tts.stop().catch(() => {}); };
