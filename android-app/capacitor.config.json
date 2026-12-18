@@ -1,0 +1,13 @@
+{
+  "appId": "kr.gildongmu.app",
+  "appName": "길동무 앱",
+  "webDir": "www",
+  "server": {
+    "url": "https://denvern75-droid.github.io/-/",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "useLegacyBridge": true
+  }
+}

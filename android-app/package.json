@@ -1,0 +1,15 @@
+{
+  "name": "gildongmu-android",
+  "private": true,
+  "version": "1.0.0",
+  "description": "길동무 안드로이드 앱 껍데기(Capacitor). 화면이 꺼져도 위치 수신·음성 안내가 이어지게 함. 화면 내용은 GitHub Pages(docs/)에서 불러옴",
+  "scripts": { "sync": "cap sync android" },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/local-notifications": "9.0.0",
+    "@capacitor-community/background-geolocation": "2.0.0",
+    "@capacitor-community/text-to-speech": "9.0.0"
+  },
+  "devDependencies": { "@capacitor/cli": "9.2.0" }
+}
