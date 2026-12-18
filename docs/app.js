@@ -599,7 +599,8 @@
     route = pick ? data.routes[pick.ri] : data.routes[+$('routeSel').value];
     if (pick) $('routeSel').value = pick.ri;
     let li = pick ? pick.li : 0;
-    if (pick && rawFix.speed > 3.5 && route.legs[li] && route.legs[li].type === 'walk' && route.legs[li + 1] && route.legs[li + 1].type === 'bus') li += 1;   // 버스 안에서 누르면(차량 속도) 걷기 구간이 아니라 버스 구간부터 시작(2026-12-01 기록: 버스 안에서 눌러 걷기 안내가 나옴)
+    if (pick && rawFix.speed > 3.5 && route.legs[li] && route.legs[li].type === 'walk' && route.legs[li + 1] && route.legs[li + 1].type === 'bus') li += 1;
+    else if (pick && rawFix.speed > 3.5 && li > 0 && route.legs[li] && route.legs[li].type === 'walk' && route.legs[li - 1].type === 'bus') li -= 1;   // 버스 안에서 눌렀는데 하차 뒤 도보 구간이 잡힌 경우 버스 구간부터(2026-12-18 기록)   // 버스 안에서 누르면(차량 속도) 걷기 구간이 아니라 버스 구간부터 시작(2026-12-01 기록: 버스 안에서 눌러 걷기 안내가 나옴)
     started = true; starting = false;
     const prog = loadProg();
     const newTrip = tripStale(); if (newTrip) tripStart();   // 기록을 먼저 열어 첫 구간 사건부터 남김
