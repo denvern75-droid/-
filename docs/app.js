@@ -12,6 +12,7 @@
 
   let data = null, route = null, started = false;
   let lastSpokeAt = Date.now();
+  const flowCtx = { surfacedAt: 0, fastAt: 0 };   // 직전 움직임(정류장 자동 안내의 흐름 판단용)
   let lastFix = null, rawFix = null, watchId = null, wake = null, smoothSin = 0, smoothCos = 0, hasCompass = false;
   let actx = null, batch = [], batchTimer = null, liveAt = 0;
 
@@ -92,6 +93,9 @@
     if (watchId != null) return;
     if (!navigator.geolocation) { io.speak('이 기기는 위치 기능을 지원하지 않음', 'high'); return; }
     watchId = navigator.geolocation.watchPosition((p) => {
+      const prevT = rawFix ? rawFix.t : 0;
+      if (prevT && Date.now() - prevT >= 60000) flowCtx.surfacedAt = Date.now();   // 1분 넘게 위치가 없다가 다시 잡힘: 지하(지하철)에서 막 나옴
+      if (Number.isFinite(p.coords.speed) && p.coords.speed > 4) flowCtx.fastAt = Date.now();   // 차량 속도: 버스·차에 타고 있었음
       rawFix = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy,
         heading: p.coords.heading, speed: Number.isFinite(p.coords.speed) ? p.coords.speed : null, t: Date.now() };
       recSample(rawFix);                 // 기록은 원시 값으로(이중 평활 방지)
@@ -726,7 +730,8 @@
   fetch('data/to-office.json', { cache: 'no-cache' }).then((r) => r.json()).then((j) => { toOffice = j.stops || {}; }).catch(() => {});
   async function stopArrivalCheck() {
     const stc = engine.status();
-    if (!stc || !WA.shouldAnnounceOffice(route, stc.legIndex)) { stopHere = null; return; }   // 경로 흐름상 사무실로 가는 중일 때만
+    const ctx = { fastAgo: flowCtx.fastAt ? Date.now() - flowCtx.fastAt : Infinity, surfacedAgo: flowCtx.surfacedAt ? Date.now() - flowCtx.surfacedAt : Infinity, hour: new Date().getHours() };
+    if (!stc || !WA.shouldAnnounceOffice(route, stc.legIndex, ctx)) { stopHere = null; return; }   // 경로 흐름 + 직전 움직임으로 사무실로 가는 중일 때만
     if (!toOffice || !rawFix || Date.now() - rawFix.t > 10000 || rawFix.acc > 25 || rawFix.speed > 2) { stopHere = null; return; }
     let best = null;
     for (const ars in toOffice) { const e = toOffice[ars], dd = W.dist(rawFix, { lat: e.la, lng: e.lo }); if (dd <= 25 && (!best || dd < best.d)) best = { ars, e, d: dd }; }

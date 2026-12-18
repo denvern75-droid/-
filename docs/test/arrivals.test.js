@@ -67,3 +67,17 @@ test('이용자 요청(2026-12-11): 정류장 자동 안내는 위치가 아니�
   assert.equal(A.shouldAnnounceOffice(E, 0), false, '집에서 지하철역으로 가는 길');
   assert.equal(A.shouldAnnounceOffice(E, E.legs.findIndex((l) => l.type === 'walk' && l.points && l.points.some((p) => p.kind === 'stop'))), true, '여의도역 6번 출구에서 정류장으로');
 });
+
+test('흐름 보정(2026-12-18): 경로 선택이 틀려도 직전 움직임으로 판단', () => {
+  const R = require('../route.json').routes, Q = R.find((r) => r.id === 'Q'), B = R.find((r) => r.id === 'B');
+  const qWalk = Q.legs.findIndex((l) => l.type === 'walk' && /6번 출구/.test(l.title));
+  const bWalk = B.legs.findIndex((l) => l.type === 'walk' && /6번 출구로/.test(l.title));
+  // 아침에 지하철에서 막 나왔는데 앱은 귀가 경로(Q)로 잡혀 있음 → 그래도 사무실 쪽 버스 안내
+  assert.equal(A.shouldAnnounceOffice(Q, qWalk, { fastAgo: Infinity, surfacedAgo: 60000, hour: 8 }), true);
+  // 출근 경로(B)라도 방금 버스에서 내렸으면(차량 속도 1분 전) 타는 안내 하지 않음
+  assert.equal(A.shouldAnnounceOffice(B, bWalk, { fastAgo: 60000, surfacedAgo: Infinity, hour: 8 }), false);
+  // 저녁에 지하에서 나온 경우는 경로 흐름을 따름(귀가면 안내 안 함)
+  assert.equal(A.shouldAnnounceOffice(Q, qWalk, { fastAgo: Infinity, surfacedAgo: 60000, hour: 19 }), false);
+  // 직전 움직임 정보가 없으면 지금처럼 경로 흐름만으로
+  assert.equal(A.shouldAnnounceOffice(B, bWalk, { fastAgo: Infinity, surfacedAgo: Infinity, hour: 8 }), true);
+});

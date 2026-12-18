@@ -58,7 +58,12 @@
   }
   // 정류장 도착 자동 안내를 할지: 위치가 아니라 앞뒤 구간(경로 흐름)으로 판단(2026-12-11 이용자: 구디 6번 출구와 정류장이 거의 같은 자리라 GPS로는 구분 불가)
   // 퇴근·귀가 경로이거나, 지금 구간 다음이 지하철·역 안(출구로 들어가는 길)이면 사무실 쪽 버스를 읽지 않음
-  function shouldAnnounceOffice(route, legIndex) {
+  // ctx(선택): { fastAgo, surfacedAgo, hour } — 직전 움직임으로 경로 선택이 틀려도 흐름을 보정(2026-12-18)
+  //  - 3분 안에 차량 속도가 있었으면 버스에서 막 내린 것 → 타는 안내 하지 않음
+  //  - 5분 안에 지하에서 나왔고 오후 3시 전이면 출근 중 지하철에서 나온 것 → 경로가 귀가로 잡혀 있어도 안내
+  function shouldAnnounceOffice(route, legIndex, ctx) {
+    if (ctx && ctx.fastAgo < 180000) return false;
+    if (ctx && ctx.surfacedAgo < 300000 && ctx.hour < 15) return true;
     if (!route || !route.legs) return false;
     if (/^(R|Q|H)$/.test(route.id) || /퇴근|귀가/.test(route.name || '')) return false;
     const l = route.legs[legIndex], nl = route.legs[legIndex + 1];
