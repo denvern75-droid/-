@@ -23,7 +23,8 @@ def main() -> None:
         return
 
     if args.action:
-        from .claude_client import ActionError, run_action
+        from .claude_client import ActionError
+        from .llm import run_action
 
         text = args.text if args.text is not None else sys.stdin.read()
         try:

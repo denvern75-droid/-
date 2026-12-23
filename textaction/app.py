@@ -12,7 +12,8 @@ import keyboard
 import pyperclip
 
 from .actions import ACTIONS
-from .claude_client import ActionError, run_action
+from .claude_client import ActionError
+from .llm import run_action
 
 HOTKEY = "ctrl+alt+space"
 FONT = ("맑은 고딕", 11)

@@ -21,6 +21,17 @@ python -m textaction
 
 - 명령줄 점검: `python -m textaction --action gaejosik --text "검토 결과 문제가 없습니다."`
 - 모델 변경: `setx TEXTACTION_MODEL "claude-haiku-5-5"` (비용 절감용)
+
+### OpenAI 키로 사용 (헤르메스에 등록된 키 재사용)
+
+```bat
+setx TEXTACTION_PROVIDER "openai"
+setx OPENAI_API_KEY "헤르메스에_등록된_OpenAI_키"
+setx TEXTACTION_MODEL "헤르메스에서_쓰는_모델명"
+```
+
+- 명령 프롬프트를 새로 열어야 설정이 적용됨
+- 키가 `sk-or-`로 시작하면 OpenRouter 키임 → OpenAI용으로는 작동하지 않음
 - exe 빌드: `build_windows.bat` 실행 → `dist\TextAction.exe`
 
 - 기획·비용·리스크: [docs/01_기획서_윈도우용_Claude_업무도구.md](docs/01_기획서_윈도우용_Claude_업무도구.md)
