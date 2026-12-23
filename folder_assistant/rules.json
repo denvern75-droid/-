@@ -1,0 +1,30 @@
+{
+  "_설명": "위에서부터 순서대로 검사하고, 처음 맞는 규칙 하나만 적용함. pattern은 파일명(확장자 제외) 정규식, target은 정리 폴더 기준 상대 경로임.",
+  "rules": [
+    {
+      "name": "매력일자리 근무기록부·근무일지",
+      "extensions": [".xlsx", ".xls", ".hwpx", ".hwp", ".pdf"],
+      "pattern": "(?P<doc>근무기록부|근무일지).*?(?P<person>[가-힣]{2,4})",
+      "target": "매력일자리/{doc}/{year}년 {month}월/{person}"
+    },
+    {
+      "name": "공문 수합",
+      "extensions": [".hwpx", ".hwp", ".pdf", ".docx"],
+      "pattern": "(?P<doc>공문|협조|회신|통보)",
+      "target": "공문/{year}년 {month}월"
+    },
+    {
+      "name": "회의록",
+      "extensions": [".hwpx", ".hwp", ".docx", ".pdf", ".txt", ".md"],
+      "pattern": "회의록|운영위원회",
+      "target": "회의록/{year}년"
+    },
+    {
+      "name": "사진·이미지",
+      "extensions": [".jpg", ".jpeg", ".png", ".heic"],
+      "target": "사진/{year}년 {month}월"
+    }
+  ],
+  "skip_names": ["desktop.ini", "Thumbs.db"],
+  "skip_partial_downloads": [".crdownload", ".part", ".tmp"]
+}
