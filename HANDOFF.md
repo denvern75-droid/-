@@ -73,6 +73,11 @@
 - 2026-12-18 설치 결과: Actions 빌드 성공(Release android-latest). 삼성 '보안 위험 자동 차단'이 설치를 막아 잠시 끄고 설치. 첫 실행 'File not found'(Pages 사이트 루트는 /-/, docs/docs/index.html 로 넘김) → 다음엔 화면은 나오나 경로 목록 비고 무음(원격 화면엔 registerPlugin 없음 → nativePromise·nativeCallback 로 수정) → 폰 재시작 후 작동, 권한 허용 완료(이용자).
 - 미확인: 화면 꺼진 상태에서 실제 안내 지속('길동무 안내 중' 알림), 삼성 배터리 정책. 월요일 이동 기록으로 확인 예정.
 
+### 앱 1.1 (2026-12-28)
+- 이용자: 앱에서 말이 다시 없음, 이동 기록 보내기 안 됨.
+- 원인 추정: ① 안드로이드 음성이 끝남 응답을 안 주면 nativeBusy가 풀리지 않아 이후 normal 안내가 모두 버려짐 → 문장 길이만큼 지나면 강제 해제, 실패 시 웹 음성 대체·'음성 오류' 기록. ② 앱 화면(WebView) 안에서는 navigator.share 미지원 → 앱 1.1에 @capacitor/share 9.0.3·@capacitor/filesystem 9.0.0 추가(파일 저장 후 안드로이드 공유 창), 1.0에서는 클립보드 복사로 대체.
+- 앱 1.1은 다시 설치 필요(같은 서명이라 덮어 설치, 데이터·권한 유지). 삼성 보안 위험 자동 차단을 잠시 꺼야 함.
+
 ### 세션 시작 조건
 - Claude 데스크톱 앱에서 새 세션: 환경 **로컬(이 컴퓨터)**, 작업 폴더는 이 저장소. Claude in Chrome(크롬 확장프로그램) 연결 상태.
 - 저장소가 없으면: `git clone https://github.com/denvern75-droid/-.git && cd - && git checkout claude/home-office-voice-navigation-w54zcy`

@@ -39,9 +39,25 @@
     },
     tts: { speak: (o) => nCall('TextToSpeech', 'speak', o), stop: () => nCall('TextToSpeech', 'stop') },
     noti: { requestPermissions: () => nCall('LocalNotifications', 'requestPermissions') },
+    has: (name) => { try { return !!(CAP.isPluginAvailable && CAP.isPluginAvailable(name)); } catch (e) { return false; } },
+    writeFile: (o) => nCall('Filesystem', 'writeFile', o),
+    share: (o) => nCall('Share', 'share', o),
   } : null;
   let nativeBusy = 0;
-  const nativeSay = (s) => { nativeBusy++; NP.tts.speak({ text: s, lang: 'ko-KR', rate: set.rate, queueStrategy: 1 }).catch(() => {}).finally(() => { nativeBusy = Math.max(0, nativeBusy - 1); }); };
+  // 안드로이드 음성이 실패하면 이유를 이동 기록에 남기고, 웹 음성(있으면)으로 대신 말함(2026-12-28 이용자: 말이 다시 없음)
+  let ttsFail = 0, ttsFailMsg = '';
+  const webSay = (s) => { try { if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(s); u.lang = 'ko-KR'; u.rate = set.rate; speechSynthesis.speak(u); } } catch (e) { /* 없음 */ } };
+  const nativeSay = (s) => {
+    nativeBusy++;
+    let done = false;
+    const release = () => { if (!done) { done = true; nativeBusy = Math.max(0, nativeBusy - 1); } };
+    // 안드로이드 음성이 끝났다는 응답을 주지 않아도 문장 길이만큼 지나면 '말하는 중'을 풂(응답이 안 오면 이후 안내가 모두 버려지던 문제 방지)
+    setTimeout(release, 2500 + 180 * String(s).length / Math.max(0.5, set.rate || 1));
+    NP.tts.speak({ text: s, lang: 'ko-KR', rate: set.rate, queueStrategy: 1 })
+      .then(() => { ttsFail = 0; })
+      .catch((e) => { ttsFail++; ttsFailMsg = String((e && (e.message || e.code)) || e); if (ttsFail <= 3) { try { tripEvent('음성 오류', { msg: ttsFailMsg.slice(0, 120) }); } catch (x) { /* 기록 전 */ } } webSay(s); })
+      .finally(release);
+  };
   const nativeStop = () => { nativeBusy = 0; NP.tts.stop().catch(() => {}); };
   const io = {
     // 우선순위: high = 지금 말하던 것을 끊고 말함 / queue = 이어서 반드시 말함 / normal = 말하는 중이면 버림(false 반환)
@@ -514,6 +530,19 @@
     const text = JSON.stringify({ app: 'gildongmu', exported: new Date().toISOString(), routeVersion: data && data.version, trips: all });
     const name = 'gildongmu-trips-' + new Date().toISOString().slice(0, 10) + '.txt';
     const file = new File([text], name, { type: 'text/plain' });
+    if (NATIVE) {   // 앱 화면 안에서는 크롬 공유(navigator.share)가 동작하지 않음 → 안드로이드 파일 저장 + 공유 창(앱 1.1부터)
+      if (NP.has('Filesystem') && NP.has('Share')) {
+        try {
+          const w = await NP.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
+          io.speak('공유 창에서 드라이브를 고르고 저장을 누르세요.', 'high');
+          await NP.share({ title: '길동무 이동 기록', files: [w.uri], dialogTitle: '이동 기록 보내기' });
+          io.speak(`이동 기록 ${all.length}건을 보냈음.`, 'high'); return;
+        } catch (e) { if (/cancel/i.test(String(e && e.message))) return io.speak('보내기 창을 닫았음.', 'high'); }
+      }
+      try { await navigator.clipboard.writeText(text); io.speak(`앱을 새로 설치하기 전이라 공유 창을 열 수 없어, 이동 기록 ${all.length}건을 복사해 두었음. Claude 대화창에 붙여 넣으면 됨.`, 'high'); }
+      catch (e) { io.speak('이동 기록을 보내지 못했음. 기록은 앱에 그대로 남아 있음.', 'high'); }
+      return;
+    }
     const download = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove(); return true; } catch (e) { return false; } };
     try {
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
