@@ -889,6 +889,31 @@
     io.speak(`가는 방향이 다른 경로와 맞아 ${nr.name.split('.')[0]} 경로로 바꿨음. ${pick.why || ''} 근처부터 안내함.`, 'high');
   }
 
+  // ---------- 새 버전 자동 적용 ----------
+  // 앱(웹뷰)이 예전 화면 코드를 계속 쓰던 문제(2026-12-30 이용자: 폰을 껐다 켜야 고친 내용이 적용됨) → 10분마다·화면 복귀 때 sw.js 의 버전 표시를 확인하고,
+  // 바뀌었으면 안내 중이 아닐 때 새로 고침. 안내 중이면 안내가 끝난 뒤에
+  let buildTag = null, reloadWanted = false, lastBuildCheck = 0;
+  async function checkUpdate() {
+    if (Date.now() - lastBuildCheck < 600000 && buildTag) return; lastBuildCheck = Date.now();
+    try {
+      const t = await (await fetch('sw.js?ts=' + Date.now(), { cache: 'no-store' })).text();
+      const tag = (t.match(/walknav-v\d+/) || [])[0]; if (!tag) return;
+      if (!buildTag) { buildTag = tag; return; }
+      if (tag !== buildTag) reloadWanted = true;
+    } catch (e) { /* 오프라인 */ }
+    maybeReload();
+  }
+  function maybeReload() {
+    if (!reloadWanted) return;
+    const st = started ? engine.status() : null;
+    if (started && st && route && st.legIndex < route.legs.length) return;   // 안내 중에는 바꾸지 않음
+    try { if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.update())); } catch (e) { /* 없음 */ }
+    location.reload();
+  }
+  checkUpdate();
+  setInterval(checkUpdate, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { lastBuildCheck = 0; checkUpdate(); } });
+
   function heartbeat() {
     { const st0 = engine.status(); if (NATIVE && st0 && route && st0.legIndex >= route.legs.length) stopNativeGeo(); }
     autoRouteCheck();
