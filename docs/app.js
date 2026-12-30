@@ -539,8 +539,12 @@
           io.speak(`이동 기록 ${all.length}건을 보냈음.`, 'high'); return;
         } catch (e) { if (/cancel/i.test(String(e && e.message))) return io.speak('보내기 창을 닫았음.', 'high'); }
       }
-      try { await navigator.clipboard.writeText(text); io.speak(`앱을 새로 설치하기 전이라 공유 창을 열 수 없어, 이동 기록 ${all.length}건을 복사해 두었음. Claude 대화창에 붙여 넣으면 됨.`, 'high'); }
-      catch (e) { io.speak('이동 기록을 보내지 못했음. 기록은 앱에 그대로 남아 있음.', 'high'); }
+      // 앱 1.0: 클립보드 복사. 앱 화면 안에서는 navigator.clipboard 가 거부될 수 있어 예전 방식(execCommand)으로도 시도
+      const copyOld = () => { try { const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; } };
+      let copied = false;
+      try { await navigator.clipboard.writeText(text); copied = true; } catch (e) { copied = copyOld(); }
+      tripEvent('기록 보내기', { how: copied ? 'copy' : 'fail' });
+      io.speak(copied ? `이동 기록 ${all.length}건을 복사해 두었음. Claude 대화창에 붙여 넣으면 됨. 앱을 1.1로 새로 설치하면 드라이브로 바로 보낼 수 있음.` : '이동 기록을 보내지 못했음. 기록은 앱에 그대로 남아 있음. 앱을 1.1로 새로 설치하면 보낼 수 있음.', 'high');
       return;
     }
     const download = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove(); return true; } catch (e) { return false; } };
