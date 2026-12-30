@@ -530,6 +530,18 @@
     const text = JSON.stringify({ app: 'gildongmu', exported: new Date().toISOString(), routeVersion: data && data.version, trips: all });
     const name = 'gildongmu-trips-' + new Date().toISOString().slice(0, 10) + '.txt';
     const file = new File([text], name, { type: 'text/plain' });
+    // 연결 장치(구글 Apps Script, docs/tools/bus-relay.gs)가 설정돼 있으면 버튼 한 번으로 내 구글 드라이브에 바로 저장(2026-12-30 이용자 요청)
+    const relay = relayUrl();
+    if (relay) {
+      try {
+        io.speak('이동 기록을 드라이브로 보내는 중임.', 'high');
+        const body = JSON.stringify({ app: 'gildongmu', token: 'gildongmu', exported: new Date().toISOString(), routeVersion: data && data.version, trips: all });
+        const r = await fetch(relay, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body });   // text/plain: 브라우저 사전 확인 요청 없이 보냄
+        let j = null; try { j = await r.json(); } catch (e) { /* 응답을 못 읽어도 저장됐을 수 있음 */ }
+        if (!j || j.ok) { io.speak(`이동 기록 ${all.length}건을 구글 드라이브의 길동무 이동 기록 폴더에 저장했음.`, 'high'); return; }
+      } catch (e) { /* 아래 방법으로 */ }
+      io.speak('드라이브로 바로 보내지 못해 다른 방법으로 보냄.', 'queue');
+    }
     if (NATIVE) {   // 앱 화면 안에서는 크롬 공유(navigator.share)가 동작하지 않음 → 안드로이드 파일 저장 + 공유 창(앱 1.1부터)
       if (NP.has('Filesystem') && NP.has('Share')) {
         try {
