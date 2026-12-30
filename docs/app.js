@@ -37,7 +37,7 @@
       removeWatcher: (o) => nCall('BackgroundGeolocation', 'removeWatcher', o),
       openSettings: () => nCall('BackgroundGeolocation', 'openSettings'),
     },
-    tts: { speak: (o) => nCall('TextToSpeech', 'speak', o), stop: () => nCall('TextToSpeech', 'stop') },
+    tts: { speak: (o) => nCall('TextToSpeech', 'speak', o), stop: () => nCall('TextToSpeech', 'stop'), langs: () => nCall('TextToSpeech', 'getSupportedLanguages'), voices: () => nCall('TextToSpeech', 'getSupportedVoices') },
     noti: { requestPermissions: () => nCall('LocalNotifications', 'requestPermissions') },
     has: (name) => { try { return !!(CAP.isPluginAvailable && CAP.isPluginAvailable(name)); } catch (e) { return false; } },
     writeFile: (o) => nCall('Filesystem', 'writeFile', o),
@@ -45,7 +45,30 @@
   } : null;
   let nativeBusy = 0;
   // 안드로이드 음성이 실패하면 이유를 이동 기록에 남기고, 웹 음성(있으면)으로 대신 말함(2026-12-28 이용자: 말이 다시 없음)
-  let ttsFail = 0, ttsFailMsg = '';
+  let ttsFail = 0, ttsFailMsg = '', ttsLang = 'ko-KR';
+  // 음성 자가 진단(2026-12-30 이용자: 볼륨을 올리고 폰을 껐다 켜도 음성이 안 나옴)
+  // 결과를 화면 안내 칸에 크게 쓰고 진동으로도 알림: 성공 = 긴 진동 1번, 실패 = 짧은 진동 3번. 이동 기록에도 남김
+  async function ttsSelfTest() {
+    if (!NATIVE) return;
+    const show = (t) => { try { const n = document.getElementById('now'); n.setAttribute('aria-live', 'polite'); n.textContent = t; } catch (e) { /* 화면 전 */ } };
+    let langs = [];
+    try { const r = await NP.tts.langs(); langs = (r && r.languages) || []; } catch (e) { /* 목록 실패 */ }
+    const ko = langs.find((l) => /^ko(-|_|$)/i.test(l));
+    if (ko) ttsLang = ko;
+    try {
+      await Promise.race([NP.tts.speak({ text: '길동무 음성 시험입니다.', lang: ttsLang, rate: 1, queueStrategy: 0 }), new Promise((_, rej) => setTimeout(() => rej(new Error('응답 없음 8초')), 8000))]);
+      try { navigator.vibrate && navigator.vibrate(600); } catch (e) { /* 없음 */ }
+      try { tripEvent('음성 시험', { ok: true, lang: ttsLang, langs: langs.length }); } catch (e) { /* 기록 전 */ }
+      return true;
+    } catch (e) {
+      const why = String((e && (e.message || e.code)) || e);
+      ttsFailMsg = why;
+      try { navigator.vibrate && navigator.vibrate([150, 120, 150, 120, 150]); } catch (x) { /* 없음 */ }
+      try { tripEvent('음성 시험', { ok: false, why: why.slice(0, 120), lang: ttsLang, langs: langs.slice(0, 12) }); } catch (x) { /* 기록 전 */ }
+      show(`음성 시험 실패: ${why}. 사용 가능한 언어 ${langs.length}개${ko ? '' : ', 한국어 없음'}. 이 화면을 찍어 Claude에게 보내 주세요.`);
+      return false;
+    }
+  }
   const webSay = (s) => { try { if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(s); u.lang = 'ko-KR'; u.rate = set.rate; speechSynthesis.speak(u); } } catch (e) { /* 없음 */ } };
   const nativeSay = (s) => {
     nativeBusy++;
@@ -53,7 +76,7 @@
     const release = () => { if (!done) { done = true; nativeBusy = Math.max(0, nativeBusy - 1); } };
     // 안드로이드 음성이 끝났다는 응답을 주지 않아도 문장 길이만큼 지나면 '말하는 중'을 풂(응답이 안 오면 이후 안내가 모두 버려지던 문제 방지)
     setTimeout(release, 2500 + 180 * String(s).length / Math.max(0.5, set.rate || 1));
-    NP.tts.speak({ text: s, lang: 'ko-KR', rate: set.rate, queueStrategy: 1 })
+    NP.tts.speak({ text: s, lang: ttsLang, rate: +set.rate || 1, queueStrategy: 1 })
       .then(() => { ttsFail = 0; })
       .catch((e) => { ttsFail++; ttsFailMsg = String((e && (e.message || e.code)) || e); if (ttsFail <= 3) { try { tripEvent('음성 오류', { msg: ttsFailMsg.slice(0, 120) }); } catch (x) { /* 기록 전 */ } } webSay(s); try { const n = document.getElementById('now'); n.setAttribute('aria-live', 'polite'); n.textContent = s + ' (앱 음성 오류: ' + ttsFailMsg.slice(0, 60) + ')'; } catch (x) { /* 화면 전 */ } })   /* 음성이 실패하면 화면낭독기(TalkBack)가 대신 읽게 함 */
       .finally(release);
@@ -664,6 +687,7 @@
   $('startBtn').onclick = async () => {
     if (starting || started) return; starting = true;
     startGeo(); startCompass();
+    ttsSelfTest();   // 앱이면 시작할 때 음성 자가 진단
     let wakeFail = false;
     try { wake = await navigator.wakeLock.request('screen'); } catch (e) { wakeFail = true; }
     if (set.noti && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
@@ -709,7 +733,8 @@
     localStorage.removeItem(PROG);
     if (started) engine.start(route, 0); else { $('startBtn').hidden = false; refreshStartBtn(); io.speak('저장된 진행 위치를 지웠음.', 'high'); }
   };
-  $('repeatBtn').onclick = () => engine.repeat();
+  let ttsTested = 0;
+  $('repeatBtn').onclick = async () => { if (NATIVE && Date.now() - ttsTested > 60000) { ttsTested = Date.now(); const ok = await ttsSelfTest(); if (ok === false) return; } engine.repeat(); };   // 앱이면 다시 듣기 때 음성 자가 진단(1분에 한 번)
   $('now').onclick = () => engine.repeat();
   const armed = {};
   const twice = (key, fn, msg) => () => { const t = Date.now(); if (armed[key] && t - armed[key] < 15000) { armed[key] = 0; fn(); render(); } else { armed[key] = t; io.speak(msg, 'high'); } };
