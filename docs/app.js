@@ -678,8 +678,19 @@
       const r = idx(toOffice ? 'E' : 'R'), rt = data.routes[r], li = toOffice ? rt.legs.findIndex((l) => l.startMedian) : 0;
       return { ri: r, li, d: 0, why: '문성초등학교 정류장' };
     }
+    // 오전에 이미 3호선·2호선 열차 안에서 시작하면 D 경로의 해당 열차 구간(2026-12-28~30 출근 3회 모두 3호선 옥수·압구정 부근에서 자동 시작됐는데 E로 잡혀 끝까지 안내가 없었음)
+    const iD = idx('D');
+    if (am && iD >= 0) {
+      const l3 = [[37.5414, 127.0177], [37.5270, 127.0284], [37.5164, 127.0203], [37.5129, 127.0113], [37.5050, 127.0049]];   // 옥수·압구정·신사·잠원·고속터미널
+      const l2 = [[37.4918, 127.0077], [37.4817, 126.9978], [37.4765, 126.9817], [37.4771, 126.9638], [37.4810, 126.9530], [37.4824, 126.9420], [37.4842, 126.9298], [37.4875, 126.9131]];   // 서초~신대방
+      const near = (arr) => Math.min(...arr.map(([a, b]) => W.dist(f, { lat: a, lng: b })));
+      if (near(l3) <= 500) return { ri: iD, li: 1, d: 0, why: '3호선 열차 안' };
+      if (W.dist(f, { lat: 37.4938, lng: 127.0140 }) <= 300) return { ri: iD, li: 2, d: 0, why: '교대역 환승' };
+      if (near(l2) <= 500) return { ri: iD, li: 3, d: 0, why: '2호선 열차 안' };
+    }
     cands.sort((x, y) => x.d - y.d);
     if (cands.length && cands[0].d <= 700) return cands[0];
+    if (am && iD >= 0) return { ri: iD, li: 0, d: 0, why: '집 근처로 보고 금호역 쪽 출근(3호선·교대·2호선·구디)' };   // 2026-12-30: 실제 출근 3회 모두 이 경로
     if (am && idx('E') >= 0) return { ri: idx('E'), li: 0, d: 0, why: '집 근처로 보고 신금호역 쪽 출근' };   // 오전에 역·경로 근처가 아니면 집에서 출발하는 기본 출근 경로
     return null;
   }
