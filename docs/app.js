@@ -55,7 +55,7 @@
     setTimeout(release, 2500 + 180 * String(s).length / Math.max(0.5, set.rate || 1));
     NP.tts.speak({ text: s, lang: 'ko-KR', rate: set.rate, queueStrategy: 1 })
       .then(() => { ttsFail = 0; })
-      .catch((e) => { ttsFail++; ttsFailMsg = String((e && (e.message || e.code)) || e); if (ttsFail <= 3) { try { tripEvent('음성 오류', { msg: ttsFailMsg.slice(0, 120) }); } catch (x) { /* 기록 전 */ } } webSay(s); })
+      .catch((e) => { ttsFail++; ttsFailMsg = String((e && (e.message || e.code)) || e); if (ttsFail <= 3) { try { tripEvent('음성 오류', { msg: ttsFailMsg.slice(0, 120) }); } catch (x) { /* 기록 전 */ } } webSay(s); try { const n = document.getElementById('now'); n.setAttribute('aria-live', 'polite'); n.textContent = s + ' (앱 음성 오류: ' + ttsFailMsg.slice(0, 60) + ')'; } catch (x) { /* 화면 전 */ } })   /* 음성이 실패하면 화면낭독기(TalkBack)가 대신 읽게 함 */
       .finally(release);
   };
   const nativeStop = () => { nativeBusy = 0; NP.tts.stop().catch(() => {}); };
