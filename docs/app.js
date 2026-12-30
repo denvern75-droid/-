@@ -900,6 +900,40 @@
     io.speak(`가는 방향이 다른 경로와 맞아 ${nr.name.split('.')[0]} 경로로 바꿨음. ${pick.why || ''} 근처부터 안내함.`, 'high');
   }
 
+  // ---------- 안드로이드 앱 업데이트(앱 1.2부터): 버튼 한 번 → 설치 창에서 '업데이트' ----------
+  // 2026-12-30 이용자 요청: 한 번 누르면 바로 업데이트. 설치 파일을 직접 받게 하지 않고 앱이 새 파일을 받아 설치 창을 엶
+  const VER_URL = 'https://github.com/denvern75-droid/-/releases/download/android-latest/version.json';
+  let appLatest = null, appUpdAnnounced = 0;
+  async function checkAppUpdate(say) {
+    if (!NATIVE || !NP.has('AppUpdate')) return null;
+    try {
+      const me = await nCall('AppUpdate', 'info');
+      const t = await nCall('AppUpdate', 'fetchText', { url: VER_URL + '?ts=' + Date.now() });
+      const v = JSON.parse(t.text);
+      appLatest = (v.versionCode > me.versionCode) ? v : null;
+      const btn = $('appUpdBtn'); if (btn) { btn.hidden = !appLatest; if (appLatest) btn.textContent = `앱 업데이트 (${v.versionName})`; }
+      if (appLatest && (say || Date.now() - appUpdAnnounced > 6 * 3600000) && !(started && engine.status() && route && engine.status().legIndex < route.legs.length)) {
+        appUpdAnnounced = Date.now();
+        io.speak(`새 앱 ${v.versionName} 버전이 있음. 조작 묶음의 앱 업데이트 버튼을 누르면 설치 창이 뜨고, 업데이트를 누르면 끝남.`, 'queue');
+      }
+      return appLatest;
+    } catch (e) { return null; }
+  }
+  if ($('appUpdBtn')) $('appUpdBtn').onclick = async () => {
+    if (!appLatest) { const v = await checkAppUpdate(true); if (!v) return io.speak('이미 최신 앱임.', 'high'); }
+    io.speak('새 앱을 받는 중임. 잠시 뒤 설치 창이 뜨면 업데이트를 누르세요.', 'high');
+    try {
+      const r = await nCall('AppUpdate', 'install', { url: appLatest.apk });
+      tripEvent('앱 업데이트', { to: appLatest.versionName, status: r && r.status });
+      if (r && r.status === 'permission') io.speak('처음 한 번만 필요함. 열린 화면에서 이 출처 허용을 켜고 돌아와, 앱 업데이트 버튼을 다시 누르세요.', 'high');
+    } catch (e) {
+      tripEvent('앱 업데이트', { error: String(e && e.message || e).slice(0, 120) });
+      io.speak('새 앱을 받지 못했음. 인터넷 연결을 확인하고 다시 누르세요. 설치가 막히면 보안 위험 자동 차단이 켜져 있는지 확인해야 함.', 'high');
+    }
+  };
+  setTimeout(() => checkAppUpdate(false), 5000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkAppUpdate(false); });
+
   // ---------- 새 버전 자동 적용 ----------
   // 앱(웹뷰)이 예전 화면 코드를 계속 쓰던 문제(2026-12-30 이용자: 폰을 껐다 켜야 고친 내용이 적용됨) → 10분마다·화면 복귀 때 sw.js 의 버전 표시를 확인하고,
   // 바뀌었으면 안내 중이 아닐 때 새로 고침. 안내 중이면 안내가 끝난 뒤에
